@@ -1,8 +1,18 @@
-var V = 'sakina-v4';
+var V = 'sakina-v5';
 var FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'adhan.min.js', 'azkar.json', 'azkar2.json', 'tf-index.json', 'pages.json', 'quran.json', 'Amiri-Regular.ttf', 'Amiri-Bold.ttf', 'AmiriQuran.ttf', 'icons-icon-192.png', 'icons-icon-512.png'];
-self.addEventListener('install', function (e) { e.waitUntil(caches.open(V).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
+var FRESH = /(\.html|\.css|\/app\.js|\.webmanifest|azkar2?\.json|pages\.json|tf-index\.json)$|\/$/;
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(V).then(function (c) {
+    return Promise.all(FILES.map(function (f) { return fetch(f, { cache: 'reload' }).then(function (r) { if (r.ok) return c.put(f, r); }); }));
+  }).then(function () { return self.skipWaiting(); }));
+});
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== V; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener('fetch', function (e) {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request).then(function (r) { return r || fetch(e.request).then(function (res) { var cp = res.clone(); caches.open(V).then(function (c) { c.put(e.request, cp); }); return res; }); }));
+  var q = e.request; if (q.method !== 'GET') return;
+  var u = new URL(q.url); if (u.origin !== location.origin) return;
+  if (q.mode === 'navigate' || FRESH.test(u.pathname)) {
+    e.respondWith(fetch(q, { cache: 'no-cache' }).then(function (res) { if (res.ok) { var cp = res.clone(); caches.open(V).then(function (c) { c.put(q, cp); }); } return res; }).catch(function () { return caches.match(q).then(function (r) { return r || caches.match('index.html'); }); }));
+    return;
+  }
+  e.respondWith(caches.match(q).then(function (r) { return r || fetch(q).then(function (res) { if (res.ok) { var cp = res.clone(); caches.open(V).then(function (c) { c.put(q, cp); }); } return res; }); }));
 });

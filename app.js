@@ -55,6 +55,7 @@ function cd(ms) { var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s /
 function hijri(d) { try { return d.toLocaleDateString('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
+var VERSION = '5 (29 نوفمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
@@ -390,7 +391,7 @@ function tSurah(id, sn) {
 
 function vAbout() {
   view.innerHTML = '<div class="card"><h2>سكينة</h2><p>تطبيق مجاني بدون إعلانات ولا حسابات. يعمل بدون إنترنت بعد أول فتح، ويمكن تثبيته على شاشة الهاتف.</p>' +
-    '<p>بياناتك (العدّادات وموضع القراءة والموقع) تبقى على جهازك فقط.</p></div>' +
+    '<p>بياناتك (العدّادات وموضع القراءة والموقع) تبقى على جهازك فقط.</p><p class="muted">رقم الإصدار: ' + VERSION + '</p></div>' +
     '<div class="card"><h2>المصادر والتراخيص</h2><ul style="padding-inline-start:18px">' +
     '<li><b>القرآن الكريم:</b> النص العثماني من مشروع <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> (رخصة CC BY 3.0، النص بدون تعديل)، عبر واجهة <a href="https://alquran.cloud" target="_blank" rel="noopener">Al Quran Cloud</a>. حُذفت البسملة من بداية متن السور وعُرضت كعنوان مستقل، وهو ما يتبع المصحف.</li>' +
     '<li><b>أذكار الصباح والمساء:</b> قاعدة بيانات <a href="https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB" target="_blank" rel="noopener">Morning and Evening Adhkar DB</a> (رخصة MIT) المبنية على «حصن المسلم»، ومع كل ذكر مصدره من كتب الحديث كما في القاعدة.</li>' +
@@ -406,5 +407,9 @@ function vAbout() {
 $('#tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) go(b.dataset.tab); };
 $('#aboutBtn').onclick = function () { go('about'); };
 render();
-if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(function () {});
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+  var hadCtl = !!navigator.serviceWorker.controller, reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadCtl && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {});
+}
 })();
