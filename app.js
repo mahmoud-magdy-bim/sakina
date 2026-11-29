@@ -55,7 +55,7 @@ function cd(ms) { var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s /
 function hijri(d) { try { return d.toLocaleDateString('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
-var VERSION = '5 (29 نوفمبر 2026)';
+var VERSION = '6 (29 نوفمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
@@ -214,10 +214,12 @@ function listIdx(Q, P, mode) {
   var last = store.get('last', null);
   view.innerHTML = (last ? '<button class="tile" style="width:100%;margin-bottom:10px" id="cont">أكمل من حيث وقفت: صفحة ' + n2a(last.p || pageOf(last.s, last.a)) + ' | سورة ' + esc(Q[last.s - 1].a) + '</button>' : '') +
     '<div class="gop"><input type="number" inputmode="numeric" min="1" max="604" id="gp" placeholder="اذهب إلى صفحة (١ - ٦٠٤)"><button class="btn" id="gb">اذهب</button></div>' +
+    '<button class="btn alt" id="sa" style="width:100%;margin-bottom:10px">حفظ كل صفحات المصحف للاستخدام بدون إنترنت (حوالي ١٠٠ ميجا)</button>' +
     '<div class="seg"><button data-m="surah" class="' + (mode === 'surah' ? 'on' : '') + '">السور</button><button data-m="juz" class="' + (mode === 'juz' ? 'on' : '') + '">الأجزاء</button><button data-m="bm">علامات الوقوف (' + n2a(bmAll().length) + ')</button></div>' +
     (mode === 'surah' ? '<input type="search" id="q" placeholder="ابحث عن سورة..." style="margin-bottom:8px">' : '') + '<div class="card" id="sl" style="padding:2px 10px"></div>';
   if (last) $('#cont').onclick = function () { go('quran', 'p:' + (last.p || pageOf(last.s, last.a))); };
   function jump() { var v = parseInt($('#gp').value, 10); if (v >= 1 && v <= 604) go('quran', 'p:' + v); else toast('اكتب رقم صفحة من ١ إلى ٦٠٤'); }
+  $('#sa').onclick = function () { if (confirm('سيتم تحميل حوالي ١٠٠ ميجا من الإنترنت. متابعة؟')) saveAll(this); };
   $('#gb').onclick = jump; $('#gp').onkeydown = function (e) { if (e.key === 'Enter') jump(); };
   view.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { go('quran', b.dataset.m === 'surah' ? '' : b.dataset.m === 'juz' ? 'juz' : 'bm'); }; });
   if (mode === 'juz') {
@@ -234,28 +236,30 @@ function listIdx(Q, P, mode) {
   draw(''); $('#q').oninput = function () { draw(norm(this.value.trim())); };
 }
 function readPage(Q, P, pg, hs, ha) {
-  var size = store.get('fs', 28), segs = P.p[pg - 1], first = segs[0], html = '';
+  var size = store.get('fs', 28), segs = P.p[pg - 1], first = segs[0], html = '', mode = store.get('pgm', 'img');
   segs.forEach(function (g) {
     var s = Q[g[0] - 1];
     if (g[1] === 1) html += '<div class="sname">سورة ' + esc(s.a) + '</div>' + (g[0] !== 1 && g[0] !== 9 ? '<div class="bsm">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>' : '');
     for (var a = g[1]; a <= g[2]; a++) html += '<span class="ay' + (isBm(g[0], a) ? ' mark' : '') + '" data-s="' + g[0] + '" data-a="' + a + '" id="a' + g[0] + '_' + a + '">' + esc(s.v[a - 1]) + '<span class="num">' + n2a(a) + '</span>' + (isBm(g[0], a) ? '<span class="stp">علامة وقوف</span>' : '') + '</span> ';
   });
   var pm = isPm(pg), jz = juzOf(pg, P);
-  view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الفهرس</button><span><button class="btn alt" id="fm">أ−</button> <button class="btn alt" id="fp">أ+</button></span></div>' +
+  view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الفهرس</button><span>' + (mode === 'img' ? '' : '<button class="btn alt" id="fm">أ−</button> <button class="btn alt" id="fp">أ+</button> ') + '<button class="btn alt" id="tg">' + (mode === 'img' ? 'عرض نصي' : 'صفحة المصحف') + '</button></span></div>' +
     '<div class="pginfo"><span>الجزء ' + n2a(jz) + '</span><span>سورة ' + esc(Q[first[0] - 1].a) + '</span><button class="btn ' + (pm ? '' : 'alt') + '" id="pm">' + (pm ? 'علامة وقوف في الصفحة ✓' : 'علامة وقوف في الصفحة') + '</button></div>' +
-    '<div class="card mushaf" id="mu" style="font-size:' + size + 'px">' + html + '</div>' +
+    (mode === 'img' ? '<div class="mimg" id="mu"><p class="muted center" id="ml">جارٍ تحميل الصفحة...</p></div>' : '<div class="card mushaf" id="mu" style="font-size:' + size + 'px">' + html + '</div>') +
     '<div class="pnav"><button class="btn" id="nx"' + (pg >= 604 ? ' disabled' : '') + '>صفحة التالية ›</button><span class="pn">صفحة ' + n2a(pg) + ' من ' + n2a(604) + '</span><button class="btn alt" id="pv"' + (pg <= 1 ? ' disabled' : '') + '>‹ السابقة</button></div>' +
-    '<p class="muted center">اسحب يمينًا للصفحة التالية ويسارًا للسابقة. اضغط على أي آية لوضع علامة وقوف عندها.</p><div class="bar" id="bar" hidden></div>';
+    '<p class="muted center">اسحب يمينًا للصفحة التالية ويسارًا للسابقة.' + (mode === 'img' ? '' : ' اضغط على أي آية لوضع علامة وقوف عندها.') + '</p><div class="bar" id="bar" hidden></div>';
   $('#bk').onclick = function () { go('quran'); };
-  $('#fm').onclick = function () { size = Math.max(18, size - 2); store.set('fs', size); $('#mu').style.fontSize = size + 'px'; };
-  $('#fp').onclick = function () { size = Math.min(52, size + 2); store.set('fs', size); $('#mu').style.fontSize = size + 'px'; };
+  if ($('#fm')) { $('#fm').onclick = function () { size = Math.max(18, size - 2); store.set('fs', size); $('#mu').style.fontSize = size + 'px'; };
+  $('#fp').onclick = function () { size = Math.min(52, size + 2); store.set('fs', size); $('#mu').style.fontSize = size + 'px'; }; }
+  $('#tg').onclick = function () { store.set('pgm', mode === 'img' ? 'txt' : 'img'); go('quran', 'p:' + pg); };
+  if (mode === 'img') pageImg(pg);
   $('#nx').onclick = function () { go('quran', 'p:' + (pg + 1)); };
   $('#pv').onclick = function () { go('quran', 'p:' + (pg - 1)); };
   $('#pm').onclick = function () { if (pm) { delPm(pg); toast('تمت إزالة علامة الصفحة'); } else { addPm(pg, first[0], first[1]); toast('تمت إضافة علامة وقوف في الصفحة'); } go('quran', 'p:' + pg); };
   var tx = 0, ty = 0, mu = $('#mu');
   view.ontouchstart = function (e) { tx = e.changedTouches[0].clientX; ty = e.changedTouches[0].clientY; };
   view.ontouchend = function (e) { var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; if (Math.abs(dx) > 70 && Math.abs(dy) < 45) { if (dx > 0 && pg < 604) go('quran', 'p:' + (pg + 1)); else if (dx < 0 && pg > 1) go('quran', 'p:' + (pg - 1)); } };
-  mu.onclick = function (e) {
+  if (mode !== 'img') mu.onclick = function (e) {
     var el = e.target.closest('.ay'); if (!el) return;
     var s = +el.dataset.s, a = +el.dataset.a, on = isBm(s, a), bar = $('#bar');
     view.querySelectorAll('.ay.sel').forEach(function (x) { x.classList.remove('sel'); });
@@ -266,6 +270,29 @@ function readPage(Q, P, pg, hs, ha) {
     if ($('#bx')) $('#bx').onclick = function () { delBm(s, a); toast('تمت إزالة العلامة'); go('quran', 'p:' + pg); };
   };
   if (hs) { var t = $('#a' + hs + '_' + ha); if (t) { t.classList.add('sel'); setTimeout(function () { t.scrollIntoView({ block: 'center' }); }, 50); } }
+}
+
+var IMGB = 'https://cdn.jsdelivr.net/gh/batoulapps/quran-svg@main/svg/';
+function imgUrl(p) { return IMGB + String(p).padStart(3, '0') + '.svg'; }
+var curUrl = null;
+function pageImg(pg) {
+  var box = $('#mu');
+  fetch(imgUrl(pg)).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) {
+    if (!$('#mu') || $('#mu') !== box) return;
+    if (curUrl) URL.revokeObjectURL(curUrl);
+    curUrl = URL.createObjectURL(b);
+    box.innerHTML = '<img width="510" height="729" decoding="sync" alt="صفحة ' + pg + ' من المصحف" src="' + curUrl + '">';
+    [pg + 1, pg + 2].forEach(function (n) { if (n <= 604) fetch(imgUrl(n)).catch(function () {}); });
+  }).catch(function () { if ($('#mu') === box) box.innerHTML = '<div class="card center">هذه الصفحة لم تُحفظ بعد. اتصل بالإنترنت لتحميلها (تُحفظ بعدها للقراءة بدون إنترنت)، أو اضغط "عرض نصي".</div>'; });
+}
+function saveAll(btn) {
+  var i = 1, ok = 0; btn.disabled = true;
+  function nx() {
+    if (i > 604) { btn.textContent = 'تم حفظ ' + n2a(ok) + ' صفحة للاستخدام بدون إنترنت'; return; }
+    btn.textContent = 'جارٍ الحفظ ' + n2a(i) + ' / ' + n2a(604);
+    fetch(imgUrl(i)).then(function (r) { if (r.ok) { ok++; return r.arrayBuffer(); } }).catch(function () {}).then(function () { i++; nx(); });
+  }
+  nx();
 }
 
 /* ---------- bookmarks ---------- */
@@ -399,6 +426,7 @@ function vAbout() {
     '<li><b>صحيح البخاري، صحيح مسلم، الأربعون النووية، الأربعون القدسية:</b> نصوص عربية من مشروع <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a> (رخصة Unlicense، ملك عام)، بدون تعديل على النص. أسماء الكتب بالعربية من مشروع HadithsJSONFormat (رخصة MIT) المأخوذ من sunnah.com. أرقام الأحاديث بترقيم المصدر (ترقيم فؤاد عبد الباقي لمسلم، وقد تظهر أرقام فرعية مثل ٨٫٠١ كما في المصدر).</li>' +
     '<li><b>رياض الصالحين:</b> من مشروع <a href="https://github.com/CheeseWithSauce/HadithsJSONFormat" target="_blank" rel="noopener">HadithsJSONFormat</a> (رخصة MIT)، المأخوذ من sunnah.com، بدون تعديل. أرقام الأحاديث بترقيم المصدر.</li>' +
     '<li><b>التفسير الميسر وتفسير السعدي:</b> من <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">tafsir_api</a> (رخصة الكود MIT)، والنصوص من منصة <a href="https://qul.tarteel.ai" target="_blank" rel="noopener">Tarteel QUL</a>. الكتابان من التراث المنشور، ولم نجد رخصة صريحة لنص المنصة، والنص يُعرض بدون تعديل.</li>' +
+    '<li><b>صفحات المصحف:</b> نسخة مصحف المدينة النبوية الرقمية (برواية حفص) من <a href="https://qurancomplex.gov.sa/mushaf-printing" target="_blank" rel="noopener">مجمع الملك فهد لطباعة المصحف الشريف</a>، الذي أتاح نشرها لعموم المسلمين مجانًا في التطبيقات والمواقع. الصور بصيغة SVG محوّلة من ملفات المجمع بواسطة مشروع <a href="https://github.com/batoulapps/quran-svg" target="_blank" rel="noopener">quran-svg</a> (رخصة MIT)، وتُحمَّل من شبكة jsDelivr ولا تُعدَّل.</li>' +
     '<li><b>مواقيت الصلاة:</b> مكتبة <a href="https://github.com/batoulapps/adhan-js" target="_blank" rel="noopener">Adhan</a> (رخصة MIT).</li>' +
     '<li><b>الخط:</b> Amiri و Amiri Quran (رخصة SIL OFL).</li></ul>' +
     '<p class="muted">يُرجى الرجوع إلى أهل العلم في الأحكام. المواقيت والقبلة حسابات تقريبية.</p></div>';

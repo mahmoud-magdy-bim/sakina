@@ -89,3 +89,5 @@ a{color:var(--pri2)}
 .pginfo .btn{padding:6px 10px;font-size:12px}
 .pnav{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:10px 0}.pnav .pn{font-weight:700;color:var(--pri2);font-size:14px}
 .pnav .btn[disabled]{opacity:.4}
+
+.mimg{direction:ltr;min-height:300px;margin-bottom:6px}.mimg img{width:100%;height:auto;aspect-ratio:510/729;object-fit:contain;display:block;border-radius:10px;background:#fff}
