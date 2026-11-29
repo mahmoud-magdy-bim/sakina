@@ -78,7 +78,7 @@ function vHome() {
     '<button class="tile" data-go="prayer"><span class="e">🧭</span>المواقيت والقبلة<small>' + esc(loc().name) + '</small></button>' +
     '<button class="tile" data-go="quran" ' + (last ? 'data-a="' + last.s + ':' + last.a + '"' : '') + '><span class="e">📖</span>القرآن الكريم<small>' + (last ? 'أكمل من آخر وقوف' : 'ابدأ القراءة') + '</small></button>' +
     '<button class="tile" data-go="books"><span class="e">📚</span>الكتب الإسلامية<small>البخاري ومسلم والتفسير</small></button>' +
-    '<button class="tile" data-go="quran" data-a="bm"><span class="e">🔖</span>علامات الوقوف<small>' + (bmList().length ? n2a(bmList().length) + ' علامة' : 'لا توجد بعد') + '</small></button>' +
+    '<button class="tile" data-go="quran" data-a="bm"><span class="e">🔖</span>علامات الوقوف<small>' + (bmAll().length ? n2a(bmAll().length) + ' علامة' : 'لا توجد بعد') + '</small></button>' +
     '</div><p class="muted center" style="margin-top:18px">﴿أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ﴾ [الرعد: ٢٨]</p>';
   view.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { go(b.dataset.go, b.dataset.a); }; });
   function tick() { var n = nextPrayer(); $('#hn').textContent = PN[n.k]; $('#hc').textContent = cd(n.at - new Date()); $('#ht').textContent = fmt(n.at); }
@@ -191,69 +191,103 @@ function vPrayer() {
 function norm(s) { return s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/[ٱأإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه'); }
 function vQuran() {
   view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
-  load('quran').then(function (Q) {
+  Promise.all([load('quran'), load('pages')]).then(function (r) {
+    var Q = r[0], P = r[1]; setupPages(Q, P);
     var a = arg ? String(arg).split(':') : null;
-    if (a && a[0] === 'bm') listBm(Q); else if (a) { readSurah(Q, +a[0], +a[1] || 0); } else listSurahs(Q);
+    if (a && a[0] === 'bm') listBm(Q);
+    else if (a && a[0] === 'p') readPage(Q, P, +a[1] || 1, 0, 0);
+    else if (a && a.length === 2) { var pp = pageOf(+a[0], +a[1] || 1); readPage(Q, P, pp, +a[0], +a[1] || 0); }
+    else if (a && a.length === 1 && a[0] === 'juz') listIdx(Q, P, 'juz');
+    else listIdx(Q, P, 'surah');
   }).catch(function () { view.innerHTML = '<div class="card center">تعذّر تحميل المصحف. تأكد من الاتصال بالإنترنت مرة واحدة ثم يعمل بدون إنترنت.</div>'; });
 }
-function listSurahs(Q) {
+var SPG = null;
+function setupPages(Q, P) {
+  if (SPG) return; SPG = {};
+  P.p.forEach(function (segs, i) { segs.forEach(function (g) { (SPG[g[0]] = SPG[g[0]] || []).push([g[1], g[2], i + 1]); }); });
+}
+function pageOf(s, a) { var L = SPG && SPG[s]; if (!L) return 1; for (var i = 0; i < L.length; i++) if (a >= L[i][0] && a <= L[i][1]) return L[i][2]; return L[0][2]; }
+function surahPage(s) { return SPG[s][0][2]; }
+function juzOf(p, P) { var j = 1; P.j.forEach(function (x, i) { if (p >= x) j = i + 1; }); return j; }
+function listIdx(Q, P, mode) {
   var last = store.get('last', null);
-  view.innerHTML = (last ? '<button class="tile" style="width:100%;margin-bottom:10px" id="cont">أكمل من حيث وقفت: سورة ' + esc(Q[last.s - 1].a) + ' | آية ' + n2a(last.a) + '</button>' : '') +
-    '<button class="tile" style="width:100%;margin-bottom:10px" id="bml">علامات الوقوف (' + n2a(bmList().length) + ')</button>' +
-    '<input type="search" id="q" placeholder="ابحث عن سورة..." style="margin-bottom:8px"><div class="card" id="sl" style="padding:2px 10px"></div>';
-  if (last) $('#cont').onclick = function () { go('quran', last.s + ':' + last.a); };
-  $('#bml').onclick = function () { go('quran', 'bm'); };
+  view.innerHTML = (last ? '<button class="tile" style="width:100%;margin-bottom:10px" id="cont">أكمل من حيث وقفت: صفحة ' + n2a(last.p || pageOf(last.s, last.a)) + ' | سورة ' + esc(Q[last.s - 1].a) + '</button>' : '') +
+    '<div class="gop"><input type="number" inputmode="numeric" min="1" max="604" id="gp" placeholder="اذهب إلى صفحة (١ - ٦٠٤)"><button class="btn" id="gb">اذهب</button></div>' +
+    '<div class="seg"><button data-m="surah" class="' + (mode === 'surah' ? 'on' : '') + '">السور</button><button data-m="juz" class="' + (mode === 'juz' ? 'on' : '') + '">الأجزاء</button><button data-m="bm">علامات الوقوف (' + n2a(bmAll().length) + ')</button></div>' +
+    (mode === 'surah' ? '<input type="search" id="q" placeholder="ابحث عن سورة..." style="margin-bottom:8px">' : '') + '<div class="card" id="sl" style="padding:2px 10px"></div>';
+  if (last) $('#cont').onclick = function () { go('quran', 'p:' + (last.p || pageOf(last.s, last.a))); };
+  function jump() { var v = parseInt($('#gp').value, 10); if (v >= 1 && v <= 604) go('quran', 'p:' + v); else toast('اكتب رقم صفحة من ١ إلى ٦٠٤'); }
+  $('#gb').onclick = jump; $('#gp').onkeydown = function (e) { if (e.key === 'Enter') jump(); };
+  view.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { go('quran', b.dataset.m === 'surah' ? '' : b.dataset.m === 'juz' ? 'juz' : 'bm'); }; });
+  if (mode === 'juz') {
+    $('#sl').innerHTML = P.j.map(function (p, i) { return '<button class="sl" data-p="' + p + '"><span><span class="no">' + n2a(i + 1) + '</span>الجزء ' + n2a(i + 1) + '</span><small>صفحة ' + n2a(p) + '</small></button>'; }).join('');
+    view.querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { go('quran', 'p:' + b.dataset.p); }; });
+    return;
+  }
   function draw(f) {
     $('#sl').innerHTML = Q.filter(function (s) { return !f || norm(s.a).indexOf(f) > -1 || String(s.n) === f; }).map(function (s) {
-      return '<button class="sl" data-s="' + s.n + '"><span><span class="no">' + n2a(s.n) + '</span>' + esc(s.a) + '</span><small>' + (s.t === 'Meccan' ? 'مكية' : 'مدنية') + ' | ' + n2a(s.v.length) + ' آية</small></button>';
+      return '<button class="sl" data-p="' + surahPage(s.n) + '"><span><span class="no">' + n2a(s.n) + '</span>' + esc(s.a) + '</span><small>' + (s.t === 'Meccan' ? 'مكية' : 'مدنية') + ' | ' + n2a(s.v.length) + ' آية | ص ' + n2a(surahPage(s.n)) + '</small></button>';
     }).join('') || '<p class="center muted">لا نتائج</p>';
-    $('#sl').querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { go('quran', b.dataset.s + ':0'); }; });
+    $('#sl').querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { go('quran', 'p:' + b.dataset.p); }; });
   }
   draw(''); $('#q').oninput = function () { draw(norm(this.value.trim())); };
 }
-function readSurah(Q, n, from) {
-  var s = Q[n - 1], size = store.get('fs', 28), last = store.get('last', null);
-  var html = '<div class="rd-head"><button class="btn alt" id="bk">‹ السور</button><span><button class="btn alt" id="fm">أ−</button> <button class="btn alt" id="fp">أ+</button></span></div>' +
-    '<div class="sname">سورة ' + esc(s.a) + '</div>' + (n !== 1 && n !== 9 ? '<div class="bsm">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>' : '') +
-    '<div class="card mushaf" id="mu" style="font-size:' + size + 'px">' +
-    s.v.map(function (t, i) { return '<span class="ay' + (isBm(n, i + 1) ? ' mark' : '') + '" data-a="' + (i + 1) + '" id="a' + (i + 1) + '">' + esc(t) + '<span class="num">' + n2a(i + 1) + '</span>' + (isBm(n, i + 1) ? '<span class="stp">علامة وقوف</span>' : '') + '</span> '; }).join('') + '</div>' +
-    '<div class="btns" style="justify-content:space-between">' + (n < 114 ? '<button class="btn" id="nx">السورة التالية ›</button>' : '<span></span>') + (n > 1 ? '<button class="btn alt" id="pv">‹ السابقة</button>' : '') + '</div>' +
-    '<p class="muted center">اضغط على أي آية لوضع علامة وقوف عندها.</p><div class="bar" id="bar" hidden></div>';
-  view.innerHTML = html;
+function readPage(Q, P, pg, hs, ha) {
+  var size = store.get('fs', 28), segs = P.p[pg - 1], first = segs[0], html = '';
+  segs.forEach(function (g) {
+    var s = Q[g[0] - 1];
+    if (g[1] === 1) html += '<div class="sname">سورة ' + esc(s.a) + '</div>' + (g[0] !== 1 && g[0] !== 9 ? '<div class="bsm">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>' : '');
+    for (var a = g[1]; a <= g[2]; a++) html += '<span class="ay' + (isBm(g[0], a) ? ' mark' : '') + '" data-s="' + g[0] + '" data-a="' + a + '" id="a' + g[0] + '_' + a + '">' + esc(s.v[a - 1]) + '<span class="num">' + n2a(a) + '</span>' + (isBm(g[0], a) ? '<span class="stp">علامة وقوف</span>' : '') + '</span> ';
+  });
+  var pm = isPm(pg), jz = juzOf(pg, P);
+  view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الفهرس</button><span><button class="btn alt" id="fm">أ−</button> <button class="btn alt" id="fp">أ+</button></span></div>' +
+    '<div class="pginfo"><span>الجزء ' + n2a(jz) + '</span><span>سورة ' + esc(Q[first[0] - 1].a) + '</span><button class="btn ' + (pm ? '' : 'alt') + '" id="pm">' + (pm ? 'علامة وقوف في الصفحة ✓' : 'علامة وقوف في الصفحة') + '</button></div>' +
+    '<div class="card mushaf" id="mu" style="font-size:' + size + 'px">' + html + '</div>' +
+    '<div class="pnav"><button class="btn" id="nx"' + (pg >= 604 ? ' disabled' : '') + '>صفحة التالية ›</button><span class="pn">صفحة ' + n2a(pg) + ' من ' + n2a(604) + '</span><button class="btn alt" id="pv"' + (pg <= 1 ? ' disabled' : '') + '>‹ السابقة</button></div>' +
+    '<p class="muted center">اسحب يمينًا للصفحة التالية ويسارًا للسابقة. اضغط على أي آية لوضع علامة وقوف عندها.</p><div class="bar" id="bar" hidden></div>';
   $('#bk').onclick = function () { go('quran'); };
   $('#fm').onclick = function () { size = Math.max(18, size - 2); store.set('fs', size); $('#mu').style.fontSize = size + 'px'; };
   $('#fp').onclick = function () { size = Math.min(52, size + 2); store.set('fs', size); $('#mu').style.fontSize = size + 'px'; };
-  if ($('#nx')) $('#nx').onclick = function () { go('quran', (n + 1) + ':0'); };
-  if ($('#pv')) $('#pv').onclick = function () { go('quran', (n - 1) + ':0'); };
-  $('#mu').onclick = function (e) {
+  $('#nx').onclick = function () { go('quran', 'p:' + (pg + 1)); };
+  $('#pv').onclick = function () { go('quran', 'p:' + (pg - 1)); };
+  $('#pm').onclick = function () { if (pm) { delPm(pg); toast('تمت إزالة علامة الصفحة'); } else { addPm(pg, first[0], first[1]); toast('تمت إضافة علامة وقوف في الصفحة'); } go('quran', 'p:' + pg); };
+  var tx = 0, ty = 0, mu = $('#mu');
+  view.ontouchstart = function (e) { tx = e.changedTouches[0].clientX; ty = e.changedTouches[0].clientY; };
+  view.ontouchend = function (e) { var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; if (Math.abs(dx) > 70 && Math.abs(dy) < 45) { if (dx > 0 && pg < 604) go('quran', 'p:' + (pg + 1)); else if (dx < 0 && pg > 1) go('quran', 'p:' + (pg - 1)); } };
+  mu.onclick = function (e) {
     var el = e.target.closest('.ay'); if (!el) return;
-    var a = +el.dataset.a, on = isBm(n, a), bar = $('#bar');
+    var s = +el.dataset.s, a = +el.dataset.a, on = isBm(s, a), bar = $('#bar');
     view.querySelectorAll('.ay.sel').forEach(function (x) { x.classList.remove('sel'); });
-    el.classList.add('sel');
-    bar.hidden = false;
+    el.classList.add('sel'); bar.hidden = false;
     bar.innerHTML = '<span>آية ' + n2a(a) + '</span>' + (on ? '<button class="btn alt" id="bx">إزالة علامة الوقوف</button>' : '<button class="btn" id="bs">علامة وقوف هنا</button>') + '<button class="btn alt" id="bc">إغلاق</button>';
     $('#bc').onclick = function () { bar.hidden = true; el.classList.remove('sel'); };
-    if ($('#bs')) $('#bs').onclick = function () { addBm(n, a); toast('تمت إضافة علامة الوقوف'); go('quran', n + ':' + a); };
-    if ($('#bx')) $('#bx').onclick = function () { delBm(n, a); toast('تمت إزالة العلامة'); go('quran', n + ':' + a); };
+    if ($('#bs')) $('#bs').onclick = function () { addBm(s, a, pg); toast('تمت إضافة علامة الوقوف'); go('quran', 'p:' + pg); };
+    if ($('#bx')) $('#bx').onclick = function () { delBm(s, a); toast('تمت إزالة العلامة'); go('quran', 'p:' + pg); };
   };
-  if (from > 0) { var t = $('#a' + from); if (t) setTimeout(function () { t.scrollIntoView({ block: 'center' }); }, 50); }
+  if (hs) { var t = $('#a' + hs + '_' + ha); if (t) { t.classList.add('sel'); setTimeout(function () { t.scrollIntoView({ block: 'center' }); }, 50); } }
 }
 
 /* ---------- bookmarks ---------- */
 function bmList() { return store.get('bm', []); }
+function pmList() { return store.get('pm', []); }
+function bmAll() { return bmList().map(function (b) { return { s: b.s, a: b.a, p: b.p, t: b.t, k: 'a' }; }).concat(pmList().map(function (b) { return { s: b.s, a: b.a, p: b.p, t: b.t, k: 'p' }; })); }
 function isBm(sn, a) { return bmList().some(function (b) { return b.s === sn && b.a === a; }); }
-function addBm(sn, a) { var l = bmList().filter(function (b) { return !(b.s === sn && b.a === a); }); l.unshift({ s: sn, a: a, t: Date.now() }); store.set('bm', l); store.set('last', { s: sn, a: a }); }
-function delBm(sn, a) { var l = bmList().filter(function (b) { return !(b.s === sn && b.a === a); }); store.set('bm', l); if (l.length) store.set('last', { s: l[0].s, a: l[0].a }); else store.set('last', null); }
+function isPm(p) { return pmList().some(function (b) { return b.p === p; }); }
+function setLast() { var l = bmAll().sort(function (x, y) { return y.t - x.t; })[0]; store.set('last', l ? { s: l.s, a: l.a, p: l.p || pageOf(l.s, l.a) } : null); }
+function addBm(sn, a, p) { var l = bmList().filter(function (b) { return !(b.s === sn && b.a === a); }); l.unshift({ s: sn, a: a, p: p, t: Date.now() }); store.set('bm', l); setLast(); }
+function delBm(sn, a) { store.set('bm', bmList().filter(function (b) { return !(b.s === sn && b.a === a); })); setLast(); }
+function addPm(p, s, a) { var l = pmList().filter(function (b) { return b.p !== p; }); l.unshift({ p: p, s: s, a: a, t: Date.now() }); store.set('pm', l); setLast(); }
+function delPm(p) { store.set('pm', pmList().filter(function (b) { return b.p !== p; })); setLast(); }
 function listBm(Q) {
-  var l = bmList();
-  view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ السور</button></div><div class="card" id="bl" style="padding:2px 10px"></div>';
+  var l = bmAll().sort(function (x, y) { return y.t - x.t; });
+  view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الفهرس</button></div><div class="card" id="bl" style="padding:2px 10px"></div>';
   $('#bk').onclick = function () { go('quran'); };
   $('#bl').innerHTML = l.length ? l.map(function (b, i) {
-    var d = new Date(b.t).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
-    return '<div class="sl"><button class="lnk" data-o="' + i + '"><b>سورة ' + esc(Q[b.s - 1].a) + '</b> | آية ' + n2a(b.a) + '<small>' + esc(d) + '</small></button><button class="x" data-x="' + i + '" aria-label="إزالة">✕</button></div>';
-  }).join('') : '<p class="center muted">لا توجد علامات وقوف بعد. افتح سورة واضغط على الآية التي وقفت عندها.</p>';
-  view.querySelectorAll('[data-o]').forEach(function (b) { b.onclick = function () { var x = l[+b.dataset.o]; go('quran', x.s + ':' + x.a); }; });
-  view.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () { var x = l[+b.dataset.x]; delBm(x.s, x.a); go('quran', 'bm'); }; });
+    var d = new Date(b.t).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }), pg = b.p || pageOf(b.s, b.a);
+    return '<div class="sl"><button class="lnk" data-o="' + i + '"><span><b>صفحة ' + n2a(pg) + '</b> | سورة ' + esc(Q[b.s - 1].a) + (b.k === 'p' ? ' | علامة صفحة' : ' | آية ' + n2a(b.a)) + '</span><small>' + esc(d) + '</small></button><button class="x" data-x="' + i + '" aria-label="إزالة">✕</button></div>';
+  }).join('') : '<p class="center muted">لا توجد علامات وقوف بعد. افتح صفحة واضغط "علامة وقوف في الصفحة" أو اضغط على الآية التي وقفت عندها.</p>';
+  view.querySelectorAll('[data-o]').forEach(function (b) { b.onclick = function () { var x = l[+b.dataset.o]; go('quran', 'p:' + (x.p || pageOf(x.s, x.a))); }; });
+  view.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () { var x = l[+b.dataset.x]; if (x.k === 'a') delBm(x.s, x.a); else delPm(x.p); go('quran', 'bm'); }; });
 }
 
 /* ---------- books ---------- */

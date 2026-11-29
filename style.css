@@ -83,3 +83,9 @@ a{color:var(--pri2)}
 .bar{position:fixed;bottom:70px;left:8px;right:8px;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 16px #0003;border-radius:14px;padding:8px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;z-index:15}
 .bar[hidden]{display:none}
 .tabs button{font-size:11px}
+
+.gop{display:flex;gap:8px;margin-bottom:10px}.gop input{flex:1}
+.pginfo{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin-bottom:8px}
+.pginfo .btn{padding:6px 10px;font-size:12px}
+.pnav{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:10px 0}.pnav .pn{font-weight:700;color:var(--pri2);font-size:14px}
+.pnav .btn[disabled]{opacity:.4}
