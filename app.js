@@ -86,14 +86,18 @@ function vHome() {
 function vAzkar() {
   var h = new Date().getHours();
   var per = arg || (h >= 4 && h < 15 ? 'morning' : 'evening');
-  view.innerHTML = '<div class="seg"><button data-p="morning" class="' + (per === 'morning' ? 'on' : '') + '">🌅 الصباح</button><button data-p="evening" class="' + (per === 'evening' ? 'on' : '') + '">🌙 المساء</button></div><div id="zl"></div>';
+  var PER = [['morning', '🌅 الصباح'], ['evening', '🌙 المساء'], ['after', '🕌 بعد الصلاة'], ['sleep', '😴 النوم']];
+  view.innerHTML = '<div class="seg">' + PER.map(function (p) { return '<button data-p="' + p[0] + '" class="' + (per === p[0] ? 'on' : '') + '">' + p[1] + '</button>'; }).join('') + '</div><div id="zl"></div>';
   view.querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { go('azkar', b.dataset.p); }; });
-  load('azkar').then(function (all) {
+  var src = (per === 'morning' || per === 'evening') ? load('azkar').then(function (all) {
     var want = per === 'morning' ? [0, 1] : [0, 2];
-    var items = all.map(function (z, i) { z.i = i; return z; }).filter(function (z) { return want.indexOf(z.t) > -1; });
+    return all.map(function (z, i) { z.i = i; return z; }).filter(function (z) { return want.indexOf(z.t) > -1; });
+  }) : load('azkar2').then(function (o) { return o[per].map(function (z, i) { z.i = i; return z; }); });
+  src.then(function (items) {
     var key = 'z_' + per, st = store.get(key, { d: '', c: {} });
     if (st.d !== today()) st = { d: today(), c: {} };
-    var box = $('#zl');
+    var box = $('#zl'), by = {};
+    items.forEach(function (z) { by[z.i] = z; });
     function draw() {
       var doneN = items.filter(function (z) { return (st.c[z.i] || 0) >= z.n; }).length;
       var html = '<div class="prog"><i style="width:' + Math.round(doneN / items.length * 100) + '%"></i></div><p class="muted center">أتممت ' + n2a(doneN) + ' من ' + n2a(items.length) + '</p>';
@@ -107,7 +111,7 @@ function vAzkar() {
       html += '<div class="btns"><button class="btn alt" id="rz">إعادة العدّ من البداية</button></div>';
       box.innerHTML = html;
       box.querySelectorAll('[data-i]').forEach(function (b) {
-        b.onclick = function () { var i = +b.dataset.i, z = all[i]; if ((st.c[i] || 0) < z.n) { st.c[i] = (st.c[i] || 0) + 1; buzz(15); store.set(key, st); var y = window.scrollY; draw(); window.scrollTo(0, y); } };
+        b.onclick = function () { var i = +b.dataset.i, z = by[i]; if ((st.c[i] || 0) < z.n) { st.c[i] = (st.c[i] || 0) + 1; buzz(15); store.set(key, st); var y = window.scrollY; draw(); window.scrollTo(0, y); } };
       });
       $('#rz').onclick = function () { st = { d: today(), c: {} }; store.set(key, st); draw(); };
     }
@@ -232,6 +236,7 @@ function vAbout() {
     '<div class="card"><h2>المصادر والتراخيص</h2><ul style="padding-inline-start:18px">' +
     '<li><b>القرآن الكريم:</b> النص العثماني من مشروع <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> (رخصة CC BY 3.0، النص بدون تعديل)، عبر واجهة <a href="https://alquran.cloud" target="_blank" rel="noopener">Al Quran Cloud</a>. حُذفت البسملة من بداية متن السور وعُرضت كعنوان مستقل، وهو ما يتبع المصحف.</li>' +
     '<li><b>أذكار الصباح والمساء:</b> قاعدة بيانات <a href="https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB" target="_blank" rel="noopener">Morning and Evening Adhkar DB</a> (رخصة MIT) المبنية على «حصن المسلم»، ومع كل ذكر مصدره من كتب الحديث كما في القاعدة.</li>' +
+    '<li><b>أذكار بعد الصلاة وأذكار النوم:</b> مشروع <a href="https://github.com/asellam/HisnElMuslim" target="_blank" rel="noopener">HisnElMuslim</a> (رخصة MIT)، نص كتاب «حصن المسلم» بمصادر الأحاديث كما هي في المشروع.</li>' +
     '<li><b>مواقيت الصلاة:</b> مكتبة <a href="https://github.com/batoulapps/adhan-js" target="_blank" rel="noopener">Adhan</a> (رخصة MIT).</li>' +
     '<li><b>الخط:</b> Amiri و Amiri Quran (رخصة SIL OFL).</li></ul>' +
     '<p class="muted">يُرجى الرجوع إلى أهل العلم في الأحكام. المواقيت والقبلة حسابات تقريبية.</p></div>';

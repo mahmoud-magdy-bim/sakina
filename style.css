@@ -23,9 +23,9 @@ h2{font:700 20px Amiri,serif;margin:6px 0 10px;color:var(--pri2)}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:center;font:600 15px inherit;font-family:inherit;color:var(--ink)}
 .tile .e{font-size:28px;display:block}.tile small{display:block;color:var(--mute);font-weight:400;font-size:12px}
 .seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;margin-bottom:12px}
-.seg button{flex:1;border:0;background:none;padding:9px;border-radius:10px;font:600 15px inherit;font-family:inherit;color:var(--mute)}
+.seg button{flex:1;border:0;background:none;padding:9px 2px;font-size:13px;border-radius:10px;font-family:inherit;font-weight:600;color:var(--mute)}
 .seg button.on{background:var(--card);color:var(--pri2);box-shadow:0 1px 3px #0002}
-.zk{font-family:Amiri,serif;font-size:22px;line-height:2.05;text-align:center}
+.zk{white-space:pre-line;font-family:Amiri,serif;font-size:22px;line-height:2.05;text-align:center}
 .zk-meta{color:var(--mute);font-size:13px;margin-top:8px}
 .zk-fadl{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--ink);margin-top:8px}
 .counter{display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:10px}
