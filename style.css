@@ -91,3 +91,5 @@ a{color:var(--pri2)}
 .pnav .btn[disabled]{opacity:.4}
 
 .mimg{direction:ltr;min-height:300px;margin-bottom:6px}.mimg img{width:100%;height:auto;aspect-ratio:510/729;object-fit:contain;display:block;border-radius:10px;background:#fff}
+
+.player{padding:10px}.plrow{display:flex;gap:8px;align-items:center;justify-content:center;margin:6px 0}.plrow select{flex:1;min-width:0;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit}.plrow .btn{flex:0 0 auto}#pp{flex:1}

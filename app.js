@@ -55,7 +55,7 @@ function cd(ms) { var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s /
 function hijri(d) { try { return d.toLocaleDateString('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
-var VERSION = '6 (29 نوفمبر 2026)';
+var VERSION = '7 (29 نوفمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
@@ -245,6 +245,7 @@ function readPage(Q, P, pg, hs, ha) {
   var pm = isPm(pg), jz = juzOf(pg, P);
   view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الفهرس</button><span>' + (mode === 'img' ? '' : '<button class="btn alt" id="fm">أ−</button> <button class="btn alt" id="fp">أ+</button> ') + '<button class="btn alt" id="tg">' + (mode === 'img' ? 'عرض نصي' : 'صفحة المصحف') + '</button></span></div>' +
     '<div class="pginfo"><span>الجزء ' + n2a(jz) + '</span><span>سورة ' + esc(Q[first[0] - 1].a) + '</span><button class="btn ' + (pm ? '' : 'alt') + '" id="pm">' + (pm ? 'علامة وقوف في الصفحة ✓' : 'علامة وقوف في الصفحة') + '</button></div>' +
+    playerHtml() +
     (mode === 'img' ? '<div class="mimg" id="mu"><p class="muted center" id="ml">جارٍ تحميل الصفحة...</p></div>' : '<div class="card mushaf" id="mu" style="font-size:' + size + 'px">' + html + '</div>') +
     '<div class="pnav"><button class="btn" id="nx"' + (pg >= 604 ? ' disabled' : '') + '>صفحة التالية ›</button><span class="pn">صفحة ' + n2a(pg) + ' من ' + n2a(604) + '</span><button class="btn alt" id="pv"' + (pg <= 1 ? ' disabled' : '') + '>‹ السابقة</button></div>' +
     '<p class="muted center">اسحب يمينًا للصفحة التالية ويسارًا للسابقة.' + (mode === 'img' ? '' : ' اضغط على أي آية لوضع علامة وقوف عندها.') + '</p><div class="bar" id="bar" hidden></div>';
@@ -253,6 +254,7 @@ function readPage(Q, P, pg, hs, ha) {
   $('#fp').onclick = function () { size = Math.min(52, size + 2); store.set('fs', size); $('#mu').style.fontSize = size + 'px'; }; }
   $('#tg').onclick = function () { store.set('pgm', mode === 'img' ? 'txt' : 'img'); go('quran', 'p:' + pg); };
   if (mode === 'img') pageImg(pg);
+  playerInit(pg, segs, Q);
   $('#nx').onclick = function () { go('quran', 'p:' + (pg + 1)); };
   $('#pv').onclick = function () { go('quran', 'p:' + (pg - 1)); };
   $('#pm').onclick = function () { if (pm) { delPm(pg); toast('تمت إزالة علامة الصفحة'); } else { addPm(pg, first[0], first[1]); toast('تمت إضافة علامة وقوف في الصفحة'); } go('quran', 'p:' + pg); };
@@ -270,6 +272,66 @@ function readPage(Q, P, pg, hs, ha) {
     if ($('#bx')) $('#bx').onclick = function () { delBm(s, a); toast('تمت إزالة العلامة'); go('quran', 'p:' + pg); };
   };
   if (hs) { var t = $('#a' + hs + '_' + ha); if (t) { t.classList.add('sel'); setTimeout(function () { t.scrollIntoView({ block: 'center' }); }, 50); } }
+}
+
+
+/* ---------- audio (streamed from everyayah.com) ---------- */
+var AUDB = 'https://everyayah.com/data/';
+var RECS = [['Alafasy_128kbps', 'مشاري العفاسي'], ['Husary_128kbps', 'محمود خليل الحصري'], ['Minshawy_Murattal_128kbps', 'محمد صديق المنشاوي (مرتّل)'], ['Abdul_Basit_Murattal_192kbps', 'عبد الباسط عبد الصمد (مرتّل)'], ['Abdurrahmaan_As-Sudais_192kbps', 'عبد الرحمن السديس'], ['Saood_ash-Shuraym_128kbps', 'سعود الشريم'], ['Maher_AlMuaiqly_64kbps', 'ماهر المعيقلي'], ['Hudhaify_128kbps', 'علي الحذيفي'], ['Abu_Bakr_Ash-Shaatree_128kbps', 'أبو بكر الشاطري'], ['Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net', 'أحمد العجمي']];
+var PL = { au: new Audio(), list: [], i: 0, pg: 0, on: false, adv: false, Q: null };
+PL.au.preload = 'auto'; window.PL = PL;
+function z3(n) { return String(n).padStart(3, '0'); }
+function audUrl(s, a) { return AUDB + store.get('rc', RECS[0][0]) + '/' + z3(s) + z3(a) + '.mp3'; }
+function playerHtml() {
+  var cur = store.get('rc', RECS[0][0]);
+  return '<div class="card player"><div class="plrow"><label for="rc">القارئ:</label><select id="rc">' + RECS.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === cur ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></div>' +
+    '<div class="plrow"><button class="btn alt" id="pbk">⏮</button><button class="btn" id="pp">▶ استماع للصفحة</button><button class="btn alt" id="pfw">⏭</button></div>' +
+    '<p class="muted center" id="pst">الصوت يُبَثّ من الإنترنت ولا يُحمَّل على جهازك.</p></div>';
+}
+function plLabel() {
+  var it = PL.list[PL.i]; if (!it || !PL.Q) return '';
+  return it.bsm ? 'البسملة' : 'سورة ' + PL.Q[it.s - 1].a + ' ، آية ' + n2a(it.a);
+}
+function plUI() {
+  var pp = $('#pp'); if (!pp) return;
+  pp.textContent = PL.on ? '⏸ إيقاف مؤقت' : (PL.au.currentTime > 0 && PL.list.length ? '▶ متابعة' : '▶ استماع للصفحة');
+  var st = $('#pst'); if (st && PL.on) st.textContent = 'يُقرأ الآن: ' + plLabel();
+  view.querySelectorAll('.ay.sel').forEach(function (x) { x.classList.remove('sel'); });
+  var it = PL.list[PL.i]; if (it && PL.on && !it.bsm) { var t = $('#a' + it.s + '_' + it.a); if (t) { t.classList.add('sel'); t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+}
+function plBuild(pg, segs) {
+  var l = [];
+  segs.forEach(function (g) { for (var a = g[1]; a <= g[2]; a++) { if (a === 1 && g[0] !== 1 && g[0] !== 9) l.push({ s: 1, a: 1, bsm: true }); l.push({ s: g[0], a: a }); } });
+  return l;
+}
+function plPlay() {
+  var it = PL.list[PL.i]; if (!it) return;
+  PL.au.src = audUrl(it.s, it.a); PL.on = true;
+  PL.au.play().catch(function () { plErr(); });
+  plUI();
+  var nx = PL.list[PL.i + 1]; if (nx) { var pr = new Audio(); pr.preload = 'auto'; pr.src = audUrl(nx.s, nx.a); }
+}
+function plErr() { PL.on = false; var st = $('#pst'); if (st) st.textContent = 'تعذّر تشغيل الصوت. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.'; plUI(); }
+PL.au.onended = function () {
+  if (PL.i + 1 < PL.list.length) { PL.i++; plPlay(); }
+  else if (PL.pg < 604) { PL.adv = true; go('quran', 'p:' + (PL.pg + 1)); }
+  else { PL.on = false; plUI(); }
+};
+PL.au.onerror = function () { if (PL.on) plErr(); };
+function plPause() { PL.on = false; PL.au.pause(); plUI(); }
+function playerInit(pg, segs, Q) {
+  PL.Q = Q;
+  if (PL.adv) { PL.adv = false; PL.pg = pg; PL.list = plBuild(pg, segs); PL.i = 0; plPlay(); }
+  else if (PL.pg !== pg) { PL.au.pause(); PL.on = false; PL.pg = pg; PL.list = plBuild(pg, segs); PL.i = 0; try { PL.au.removeAttribute('src'); } catch (e) {} }
+  var pp = $('#pp'); if (!pp) return;
+  $('#rc').onchange = function () { store.set('rc', this.value); var was = PL.on; if (PL.list.length && (was || PL.au.currentTime > 0)) { PL.au.pause(); PL.on = false; if (was) plPlay(); else { PL.au.removeAttribute('src'); } } };
+  pp.onclick = function () {
+    if (PL.on) { plPause(); return; }
+    if (PL.au.src && PL.au.currentTime > 0 && !PL.au.ended) { PL.on = true; PL.au.play().catch(plErr); plUI(); } else plPlay();
+  };
+  $('#pfw').onclick = function () { if (PL.i + 1 < PL.list.length) { PL.i++; plPlay(); } else if (PL.pg < 604) { PL.adv = true; go('quran', 'p:' + (PL.pg + 1)); } };
+  $('#pbk').onclick = function () { if (PL.i > 0) PL.i--; plPlay(); };
+  plUI();
 }
 
 var IMGB = 'https://cdn.jsdelivr.net/gh/batoulapps/quran-svg@main/svg/';
@@ -426,6 +488,7 @@ function vAbout() {
     '<li><b>صحيح البخاري، صحيح مسلم، الأربعون النووية، الأربعون القدسية:</b> نصوص عربية من مشروع <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a> (رخصة Unlicense، ملك عام)، بدون تعديل على النص. أسماء الكتب بالعربية من مشروع HadithsJSONFormat (رخصة MIT) المأخوذ من sunnah.com. أرقام الأحاديث بترقيم المصدر (ترقيم فؤاد عبد الباقي لمسلم، وقد تظهر أرقام فرعية مثل ٨٫٠١ كما في المصدر).</li>' +
     '<li><b>رياض الصالحين:</b> من مشروع <a href="https://github.com/CheeseWithSauce/HadithsJSONFormat" target="_blank" rel="noopener">HadithsJSONFormat</a> (رخصة MIT)، المأخوذ من sunnah.com، بدون تعديل. أرقام الأحاديث بترقيم المصدر.</li>' +
     '<li><b>التفسير الميسر وتفسير السعدي:</b> من <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">tafsir_api</a> (رخصة الكود MIT)، والنصوص من منصة <a href="https://qul.tarteel.ai" target="_blank" rel="noopener">Tarteel QUL</a>. الكتابان من التراث المنشور، ولم نجد رخصة صريحة لنص المنصة، والنص يُعرض بدون تعديل.</li>' +
+    '<li><b>التلاوات الصوتية:</b> تُبَثّ آية بآية من موقع <a href="https://everyayah.com" target="_blank" rel="noopener">EveryAyah.com</a> (لا تُحمَّل ولا تُحفظ على الموقع). حقوق التلاوات لأصحابها من القرّاء، ويمكن إزالة أي تلاوة بطلب منهم. القرّاء: العفاسي، الحصري، المنشاوي، عبد الباسط، السديس، الشريم، المعيقلي، الحذيفي، الشاطري، العجمي.</li>' +
     '<li><b>صفحات المصحف:</b> نسخة مصحف المدينة النبوية الرقمية (برواية حفص) من <a href="https://qurancomplex.gov.sa/mushaf-printing" target="_blank" rel="noopener">مجمع الملك فهد لطباعة المصحف الشريف</a>، الذي أتاح نشرها لعموم المسلمين مجانًا في التطبيقات والمواقع. الصور بصيغة SVG محوّلة من ملفات المجمع بواسطة مشروع <a href="https://github.com/batoulapps/quran-svg" target="_blank" rel="noopener">quran-svg</a> (رخصة MIT)، وتُحمَّل من شبكة jsDelivr ولا تُعدَّل.</li>' +
     '<li><b>مواقيت الصلاة:</b> مكتبة <a href="https://github.com/batoulapps/adhan-js" target="_blank" rel="noopener">Adhan</a> (رخصة MIT).</li>' +
     '<li><b>الخط:</b> Amiri و Amiri Quran (رخصة SIL OFL).</li></ul>' +
