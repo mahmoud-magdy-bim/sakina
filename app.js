@@ -59,9 +59,9 @@ var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
   document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === (tab === 'about' ? '' : tab)); });
-  var titles = { home: 'سكينة', azkar: 'الأذكار', tasbih: 'السبحة', prayer: 'المواقيت والقبلة', quran: 'القرآن الكريم', about: 'عن التطبيق' };
+  var titles = { home: 'سكينة', azkar: 'الأذكار', tasbih: 'السبحة', prayer: 'المواقيت والقبلة', quran: 'القرآن الكريم', books: 'الكتب الإسلامية', about: 'عن التطبيق' };
   $('#title').textContent = titles[tab];
-  ({ home: vHome, azkar: vAzkar, tasbih: vTasbih, prayer: vPrayer, quran: vQuran, about: vAbout })[tab]();
+  ({ home: vHome, azkar: vAzkar, tasbih: vTasbih, prayer: vPrayer, quran: vQuran, books: vBooks, about: vAbout })[tab]();
 }
 
 function vHome() {
@@ -76,7 +76,9 @@ function vHome() {
     '<button class="tile" data-go="azkar" data-a="' + period + '"><span class="e">' + (period === 'morning' ? '🌅' : '🌙') + '</span>' + (period === 'morning' ? 'أذكار الصباح' : 'أذكار المساء') + '<small>ابدأ الآن</small></button>' +
     '<button class="tile" data-go="tasbih"><span class="e">📿</span>السبحة<small>العدّاد: ' + n2a(store.get('total', 0)) + '</small></button>' +
     '<button class="tile" data-go="prayer"><span class="e">🧭</span>المواقيت والقبلة<small>' + esc(loc().name) + '</small></button>' +
-    '<button class="tile" data-go="quran" ' + (last ? 'data-a="' + last.s + ':' + last.a + '"' : '') + '><span class="e">📖</span>القرآن الكريم<small>' + (last ? 'أكمل من آخر موضع' : 'ابدأ القراءة') + '</small></button>' +
+    '<button class="tile" data-go="quran" ' + (last ? 'data-a="' + last.s + ':' + last.a + '"' : '') + '><span class="e">📖</span>القرآن الكريم<small>' + (last ? 'أكمل من آخر وقوف' : 'ابدأ القراءة') + '</small></button>' +
+    '<button class="tile" data-go="books"><span class="e">📚</span>الكتب الإسلامية<small>البخاري ومسلم والتفسير</small></button>' +
+    '<button class="tile" data-go="quran" data-a="bm"><span class="e">🔖</span>علامات الوقوف<small>' + (bmList().length ? n2a(bmList().length) + ' علامة' : 'لا توجد بعد') + '</small></button>' +
     '</div><p class="muted center" style="margin-top:18px">﴿أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ﴾ [الرعد: ٢٨]</p>';
   view.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { go(b.dataset.go, b.dataset.a); }; });
   function tick() { var n = nextPrayer(); $('#hn').textContent = PN[n.k]; $('#hc').textContent = cd(n.at - new Date()); $('#ht').textContent = fmt(n.at); }
@@ -191,14 +193,16 @@ function vQuran() {
   view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
   load('quran').then(function (Q) {
     var a = arg ? String(arg).split(':') : null;
-    if (a) { readSurah(Q, +a[0], +a[1] || 0); } else listSurahs(Q);
+    if (a && a[0] === 'bm') listBm(Q); else if (a) { readSurah(Q, +a[0], +a[1] || 0); } else listSurahs(Q);
   }).catch(function () { view.innerHTML = '<div class="card center">تعذّر تحميل المصحف. تأكد من الاتصال بالإنترنت مرة واحدة ثم يعمل بدون إنترنت.</div>'; });
 }
 function listSurahs(Q) {
   var last = store.get('last', null);
-  view.innerHTML = (last ? '<button class="tile" style="width:100%;margin-bottom:10px" id="cont">أكمل القراءة: سورة ' + esc(Q[last.s - 1].a) + ' | آية ' + n2a(last.a) + '</button>' : '') +
+  view.innerHTML = (last ? '<button class="tile" style="width:100%;margin-bottom:10px" id="cont">أكمل من حيث وقفت: سورة ' + esc(Q[last.s - 1].a) + ' | آية ' + n2a(last.a) + '</button>' : '') +
+    '<button class="tile" style="width:100%;margin-bottom:10px" id="bml">علامات الوقوف (' + n2a(bmList().length) + ')</button>' +
     '<input type="search" id="q" placeholder="ابحث عن سورة..." style="margin-bottom:8px"><div class="card" id="sl" style="padding:2px 10px"></div>';
   if (last) $('#cont').onclick = function () { go('quran', last.s + ':' + last.a); };
+  $('#bml').onclick = function () { go('quran', 'bm'); };
   function draw(f) {
     $('#sl').innerHTML = Q.filter(function (s) { return !f || norm(s.a).indexOf(f) > -1 || String(s.n) === f; }).map(function (s) {
       return '<button class="sl" data-s="' + s.n + '"><span><span class="no">' + n2a(s.n) + '</span>' + esc(s.a) + '</span><small>' + (s.t === 'Meccan' ? 'مكية' : 'مدنية') + ' | ' + n2a(s.v.length) + ' آية</small></button>';
@@ -212,9 +216,9 @@ function readSurah(Q, n, from) {
   var html = '<div class="rd-head"><button class="btn alt" id="bk">‹ السور</button><span><button class="btn alt" id="fm">أ−</button> <button class="btn alt" id="fp">أ+</button></span></div>' +
     '<div class="sname">سورة ' + esc(s.a) + '</div>' + (n !== 1 && n !== 9 ? '<div class="bsm">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>' : '') +
     '<div class="card mushaf" id="mu" style="font-size:' + size + 'px">' +
-    s.v.map(function (t, i) { return '<span class="ay' + (last && last.s === n && last.a === i + 1 ? ' mark' : '') + '" data-a="' + (i + 1) + '" id="a' + (i + 1) + '">' + esc(t) + '<span class="num">' + n2a(i + 1) + '</span></span> '; }).join('') + '</div>' +
+    s.v.map(function (t, i) { return '<span class="ay' + (isBm(n, i + 1) ? ' mark' : '') + '" data-a="' + (i + 1) + '" id="a' + (i + 1) + '">' + esc(t) + '<span class="num">' + n2a(i + 1) + '</span>' + (isBm(n, i + 1) ? '<span class="stp">علامة وقوف</span>' : '') + '</span> '; }).join('') + '</div>' +
     '<div class="btns" style="justify-content:space-between">' + (n < 114 ? '<button class="btn" id="nx">السورة التالية ›</button>' : '<span></span>') + (n > 1 ? '<button class="btn alt" id="pv">‹ السابقة</button>' : '') + '</div>' +
-    '<p class="muted center">اضغط على أي آية لتحديدها كآخر موضع قراءة.</p>';
+    '<p class="muted center">اضغط على أي آية لوضع علامة وقوف عندها.</p><div class="bar" id="bar" hidden></div>';
   view.innerHTML = html;
   $('#bk').onclick = function () { go('quran'); };
   $('#fm').onclick = function () { size = Math.max(18, size - 2); store.set('fs', size); $('#mu').style.fontSize = size + 'px'; };
@@ -223,11 +227,131 @@ function readSurah(Q, n, from) {
   if ($('#pv')) $('#pv').onclick = function () { go('quran', (n - 1) + ':0'); };
   $('#mu').onclick = function (e) {
     var el = e.target.closest('.ay'); if (!el) return;
-    store.set('last', { s: n, a: +el.dataset.a });
-    view.querySelectorAll('.ay.mark').forEach(function (x) { x.classList.remove('mark'); });
-    el.classList.add('mark'); toast('تم حفظ موضع القراءة');
+    var a = +el.dataset.a, on = isBm(n, a), bar = $('#bar');
+    view.querySelectorAll('.ay.sel').forEach(function (x) { x.classList.remove('sel'); });
+    el.classList.add('sel');
+    bar.hidden = false;
+    bar.innerHTML = '<span>آية ' + n2a(a) + '</span>' + (on ? '<button class="btn alt" id="bx">إزالة علامة الوقوف</button>' : '<button class="btn" id="bs">علامة وقوف هنا</button>') + '<button class="btn alt" id="bc">إغلاق</button>';
+    $('#bc').onclick = function () { bar.hidden = true; el.classList.remove('sel'); };
+    if ($('#bs')) $('#bs').onclick = function () { addBm(n, a); toast('تمت إضافة علامة الوقوف'); go('quran', n + ':' + a); };
+    if ($('#bx')) $('#bx').onclick = function () { delBm(n, a); toast('تمت إزالة العلامة'); go('quran', n + ':' + a); };
   };
   if (from > 0) { var t = $('#a' + from); if (t) setTimeout(function () { t.scrollIntoView({ block: 'center' }); }, 50); }
+}
+
+/* ---------- bookmarks ---------- */
+function bmList() { return store.get('bm', []); }
+function isBm(sn, a) { return bmList().some(function (b) { return b.s === sn && b.a === a; }); }
+function addBm(sn, a) { var l = bmList().filter(function (b) { return !(b.s === sn && b.a === a); }); l.unshift({ s: sn, a: a, t: Date.now() }); store.set('bm', l); store.set('last', { s: sn, a: a }); }
+function delBm(sn, a) { var l = bmList().filter(function (b) { return !(b.s === sn && b.a === a); }); store.set('bm', l); if (l.length) store.set('last', { s: l[0].s, a: l[0].a }); else store.set('last', null); }
+function listBm(Q) {
+  var l = bmList();
+  view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ السور</button></div><div class="card" id="bl" style="padding:2px 10px"></div>';
+  $('#bk').onclick = function () { go('quran'); };
+  $('#bl').innerHTML = l.length ? l.map(function (b, i) {
+    var d = new Date(b.t).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+    return '<div class="sl"><button class="lnk" data-o="' + i + '"><b>سورة ' + esc(Q[b.s - 1].a) + '</b> | آية ' + n2a(b.a) + '<small>' + esc(d) + '</small></button><button class="x" data-x="' + i + '" aria-label="إزالة">✕</button></div>';
+  }).join('') : '<p class="center muted">لا توجد علامات وقوف بعد. افتح سورة واضغط على الآية التي وقفت عندها.</p>';
+  view.querySelectorAll('[data-o]').forEach(function (b) { b.onclick = function () { var x = l[+b.dataset.o]; go('quran', x.s + ':' + x.a); }; });
+  view.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () { var x = l[+b.dataset.x]; delBm(x.s, x.a); go('quran', 'bm'); }; });
+}
+
+/* ---------- books ---------- */
+var HCOL = [
+  ['bukhari', 'صحيح البخاري', 'الإمام محمد بن إسماعيل البخاري', '٧٥٨٠ حديثًا | ١٫٤ ميجا'],
+  ['muslim', 'صحيح مسلم', 'الإمام مسلم بن الحجاج النيسابوري', '٧٣٦٠ حديثًا | ١٫١ ميجا'],
+  ['riyad', 'رياض الصالحين', 'الإمام يحيى بن شرف النووي', '١٨٩٦ حديثًا | ٠٫٢ ميجا'],
+  ['nawawi', 'الأربعون النووية', 'الإمام النووي', '٤٢ حديثًا'],
+  ['qudsi', 'الأربعون القدسية', 'الأحاديث القدسية الأربعون', '٤٠ حديثًا']
+];
+var TAF = [['muyassar', 'التفسير الميسر', 'نخبة من أساتذة التفسير (مجمع الملك فهد)', '٠٫٦ ميجا'], ['saadi', 'تفسير السعدي', 'الشيخ عبد الرحمن بن ناصر السعدي', '٤٫٢ ميجا']];
+var mem = {};
+function loadGz(name) {
+  if (mem[name]) return Promise.resolve(mem[name]);
+  if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('nogz'));
+  return fetch(name + '.json.gz').then(function (r) { if (!r.ok) throw new Error('http'); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json(); }).then(function (j) { mem[name] = j; return j; });
+}
+function bFail(e) { view.innerHTML = '<div class="card center">' + (e && e.message === 'nogz' ? 'متصفحك لا يدعم فتح هذا الكتاب. حدّث المتصفح.' : 'تعذّر تحميل الكتاب. اتصل بالإنترنت مرة واحدة ليُحفظ بعدها للاستخدام بدون إنترنت.') + '</div><div class="btns"><button class="btn alt" id="bk">‹ الكتب</button></div>'; $('#bk').onclick = function () { go('books'); }; }
+function vBooks() {
+  var a = arg ? String(arg).split(':') : [];
+  if (a[0] === 'h' && a[2] !== undefined && a[2] !== '') return hBook(a[1], +a[2], +a[3] || 0);
+  if (a[0] === 'h') return hColl(a[1]);
+  if (a[0] === 't' && a[2]) return tSurah(a[1], +a[2]);
+  if (a[0] === 't') return tList(a[1]);
+  view.innerHTML = '<p class="muted center">كتب الحديث</p><div class="card" style="padding:2px 10px">' + HCOL.map(function (c) { return '<button class="sl bk" data-g="h:' + c[0] + '"><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span><small>' + c[3] + '</small></button>'; }).join('') + '</div>' +
+    '<p class="muted center">التفسير</p><div class="card" style="padding:2px 10px">' + TAF.map(function (c) { return '<button class="sl bk" data-g="t:' + c[0] + '"><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span><small>' + c[3] + '</small></button>'; }).join('') + '</div>' +
+    '<p class="muted center">حصن المسلم</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="az"><span><b>حصن المسلم</b><small>أذكار الصباح والمساء وبعد الصلاة والنوم، في تبويب الأذكار</small></span></button></div>' +
+    '<p class="muted center">يُحمَّل كل كتاب عند أول فتح ثم يعمل بدون إنترنت.</p>';
+  view.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { var g = b.dataset.g; if (g === 'az') go('azkar'); else go('books', g); }; });
+}
+function hMeta(id) { return HCOL.filter(function (c) { return c[0] === id; })[0]; }
+function hCard(h, bn) { return '<div class="hd"><div class="hn">' + (h[0] === '' ? 'حديث' : 'حديث رقم ' + n2a(h[0])) + (bn ? ' <small>| ' + esc(bn) + '</small>' : '') + '</div><div class="ht">' + esc(h[2]) + '</div></div>'; }
+function hColl(id) {
+  var m = hMeta(id); view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  loadGz(id).then(function (D) {
+    var bk = {}; D.books.forEach(function (b) { bk[b.n] = b; });
+    if (D.books.length === 1) return hBook(id, D.books[0].n, 0);
+    var cnt = {}; D.h.forEach(function (x) { cnt[x[1]] = (cnt[x[1]] || 0) + 1; });
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الكتب</button><b>' + m[1] + '</b></div>' +
+      '<input type="search" id="q" placeholder="ابحث في النص أو اكتب رقم الحديث..." style="margin-bottom:8px"><div id="res"></div>' +
+      '<div class="card" id="bl" style="padding:2px 10px">' + D.books.map(function (b) { return '<button class="sl" data-b="' + b.n + '"><span><span class="no">' + n2a(b.n) + '</span>' + esc(b.ar || b.en) + '</span><small>' + n2a(cnt[b.n] || 0) + '</small></button>'; }).join('') + '</div>';
+    $('#bk').onclick = function () { go('books'); };
+    view.querySelectorAll('[data-b]').forEach(function (b) { b.onclick = function () { go('books', 'h:' + id + ':' + b.dataset.b); }; });
+    var NH = null, shown = 0, hits = [];
+    function more() {
+      var part = hits.slice(shown, shown + 30); shown += part.length;
+      var box = $('#res'); box.querySelectorAll('#mr').forEach(function (e) { e.remove(); });
+      box.insertAdjacentHTML('beforeend', part.map(function (i) { var h = D.h[i], b = bk[h[1]]; return hCard(h, b ? (b.ar || b.en) : ''); }).join(''));
+      if (shown < hits.length) { box.insertAdjacentHTML('beforeend', '<button class="btn alt" id="mr" style="width:100%">عرض المزيد</button>'); $('#mr').onclick = more; }
+    }
+    $('#q').oninput = function () {
+      var q = norm(this.value.trim()), box = $('#res'); box.innerHTML = ''; shown = 0; hits = [];
+      $('#bl').hidden = !!q;
+      if (!q) return;
+      if (/^[0-9٠-٩]+$/.test(q)) { var num = +q.replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); D.h.forEach(function (h, i) { if (String(h[0]).split('.')[0] === String(num)) hits.push(i); }); }
+      else {
+        if (!NH) NH = D.h.map(function (h) { return norm(h[2]); });
+        var ws = q.split(/\s+/); NH.forEach(function (t, i) { if (ws.every(function (w) { return t.indexOf(w) > -1; })) hits.push(i); });
+      }
+      box.innerHTML = '<p class="muted center">' + (hits.length ? 'النتائج: ' + n2a(hits.length) : 'لا نتائج') + '</p>'; more();
+    };
+  }).catch(bFail);
+}
+function hBook(id, bn, from) {
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  loadGz(id).then(function (D) {
+    var b = D.books.filter(function (x) { return x.n === bn; })[0] || D.books[0], list = D.h.filter(function (h) { return h[1] === b.n; }), shown = 0, one = D.books.length === 1;
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ ' + (one ? 'الكتب' : 'الأبواب') + '</button><b>' + esc(b.ar || b.en) + '</b></div><div id="hl"></div>';
+    $('#bk').onclick = function () { go('books', one ? '' : 'h:' + id); };
+    function more() { var p = list.slice(shown, shown + 25); shown += p.length; var box = $('#hl'); box.querySelectorAll('#mr').forEach(function (e) { e.remove(); }); box.insertAdjacentHTML('beforeend', p.map(function (h) { return hCard(h); }).join('')); if (shown < list.length) { box.insertAdjacentHTML('beforeend', '<button class="btn alt" id="mr" style="width:100%">عرض المزيد (' + n2a(list.length - shown) + ')</button>'); $('#mr').onclick = more; } }
+    more();
+  }).catch(bFail);
+}
+var TMAP = null;
+function tPart(id, sn) {
+  var p = TMAP ? Promise.resolve(TMAP) : fetch('tf-index.json').then(function (r) { return r.json(); }).then(function (j) { TMAP = j; return j; });
+  return p.then(function (m) { return loadGz('tf-' + id + '-' + m[id][sn - 1]); }).then(function (P) { return P[String(sn)]; });
+}
+function tList(id) {
+  var m = TAF.filter(function (c) { return c[0] === id; })[0];
+  load('quran').then(function (Q) {
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الكتب</button><b>' + m[1] + '</b></div><div class="card" id="sl" style="padding:2px 10px">' + Q.map(function (s) { return '<button class="sl" data-s="' + s.n + '"><span><span class="no">' + n2a(s.n) + '</span>' + esc(s.a) + '</span><small>' + n2a(s.v.length) + ' آية</small></button>'; }).join('') + '</div>';
+    $('#bk').onclick = function () { go('books'); };
+    view.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { go('books', 't:' + id + ':' + b.dataset.s); }; });
+  });
+}
+function tSurah(id, sn) {
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  var m = TAF.filter(function (c) { return c[0] === id; })[0];
+  Promise.all([load('quran'), tPart(id, sn)]).then(function (r) {
+    var Q = r[0], T = r[1], s = Q[sn - 1];
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ السور</button><b>' + m[1] + '</b></div><div class="sname">سورة ' + esc(s.a) + '</div>' +
+      T.map(function (e) { return '<div class="hd"><div class="hn">الآية ' + n2a(e[0]) + '</div>' + (id === 'muyassar' && s.v[e[0] - 1] ? '<div class="ayt">' + esc(s.v[e[0] - 1]) + '</div>' : '') + '<div class="ht">' + esc(e[1]) + '</div></div>'; }).join('') +
+      '<div class="btns" style="justify-content:space-between">' + (sn < 114 ? '<button class="btn" id="nx">السورة التالية ›</button>' : '<span></span>') + (sn > 1 ? '<button class="btn alt" id="pv">‹ السابقة</button>' : '') + '</div>';
+    $('#bk').onclick = function () { go('books', 't:' + id); };
+    if ($('#nx')) $('#nx').onclick = function () { go('books', 't:' + id + ':' + (sn + 1)); };
+    if ($('#pv')) $('#pv').onclick = function () { go('books', 't:' + id + ':' + (sn - 1)); };
+  }).catch(bFail);
 }
 
 function vAbout() {
@@ -237,6 +361,9 @@ function vAbout() {
     '<li><b>القرآن الكريم:</b> النص العثماني من مشروع <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> (رخصة CC BY 3.0، النص بدون تعديل)، عبر واجهة <a href="https://alquran.cloud" target="_blank" rel="noopener">Al Quran Cloud</a>. حُذفت البسملة من بداية متن السور وعُرضت كعنوان مستقل، وهو ما يتبع المصحف.</li>' +
     '<li><b>أذكار الصباح والمساء:</b> قاعدة بيانات <a href="https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB" target="_blank" rel="noopener">Morning and Evening Adhkar DB</a> (رخصة MIT) المبنية على «حصن المسلم»، ومع كل ذكر مصدره من كتب الحديث كما في القاعدة.</li>' +
     '<li><b>أذكار بعد الصلاة وأذكار النوم:</b> مشروع <a href="https://github.com/asellam/HisnElMuslim" target="_blank" rel="noopener">HisnElMuslim</a> (رخصة MIT)، نص كتاب «حصن المسلم» بمصادر الأحاديث كما هي في المشروع.</li>' +
+    '<li><b>صحيح البخاري، صحيح مسلم، الأربعون النووية، الأربعون القدسية:</b> نصوص عربية من مشروع <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a> (رخصة Unlicense، ملك عام)، بدون تعديل على النص. أسماء الكتب بالعربية من مشروع HadithsJSONFormat (رخصة MIT) المأخوذ من sunnah.com. أرقام الأحاديث بترقيم المصدر (ترقيم فؤاد عبد الباقي لمسلم، وقد تظهر أرقام فرعية مثل ٨٫٠١ كما في المصدر).</li>' +
+    '<li><b>رياض الصالحين:</b> من مشروع <a href="https://github.com/CheeseWithSauce/HadithsJSONFormat" target="_blank" rel="noopener">HadithsJSONFormat</a> (رخصة MIT)، المأخوذ من sunnah.com، بدون تعديل. أرقام الأحاديث بترقيم المصدر.</li>' +
+    '<li><b>التفسير الميسر وتفسير السعدي:</b> من <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">tafsir_api</a> (رخصة الكود MIT)، والنصوص من منصة <a href="https://qul.tarteel.ai" target="_blank" rel="noopener">Tarteel QUL</a>. الكتابان من التراث المنشور، ولم نجد رخصة صريحة لنص المنصة، والنص يُعرض بدون تعديل.</li>' +
     '<li><b>مواقيت الصلاة:</b> مكتبة <a href="https://github.com/batoulapps/adhan-js" target="_blank" rel="noopener">Adhan</a> (رخصة MIT).</li>' +
     '<li><b>الخط:</b> Amiri و Amiri Quran (رخصة SIL OFL).</li></ul>' +
     '<p class="muted">يُرجى الرجوع إلى أهل العلم في الأحكام. المواقيت والقبلة حسابات تقريبية.</p></div>';
