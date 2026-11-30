@@ -55,7 +55,7 @@ function cd(ms) { var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s /
 function hijri(d) { try { return d.toLocaleDateString('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
-var VERSION = '10 (30 نوفمبر 2026)';
+var VERSION = '11 (30 نوفمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
@@ -413,9 +413,12 @@ function vBooks() {
   if (a[0] === 'h' && a[2] !== undefined && a[2] !== '') return hBook(a[1], +a[2], +a[3] || 0);
   if (a[0] === 'h') return hColl(a[1]);
   if (a[0] === 't' && a[2]) return tSurah(a[1], +a[2]);
+  if (a[0] === 'd' && a[1]) return dItem(+a[1]);
+  if (a[0] === 'd') return dList();
   if (a[0] === 't') return tList(a[1]);
   view.innerHTML = '<p class="muted center">كتب الحديث</p><div class="card" style="padding:2px 10px">' + HCOL.map(function (c) { return '<button class="sl bk" data-g="h:' + c[0] + '"><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span><small>' + c[3] + '</small></button>'; }).join('') + '</div>' +
     '<p class="muted center">التفسير</p><div class="card" style="padding:2px 10px">' + TAF.map(function (c) { return '<button class="sl bk" data-g="t:' + c[0] + '"><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span><small>' + c[3] + '</small></button>'; }).join('') + '</div>' +
+    '<p class="muted center">الرد على الشبهات</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="d"><span><b>الرد على الشبهات</b><small>قاموس الأسئلة الشائعة حول الإسلام، ٢١٧ سؤالًا وجوابًا (مركز رواد الترجمة، IslamHouse)</small></span><small>٠٫٣ ميجا</small></button></div>' +
     '<p class="muted center">حصن المسلم</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="az"><span><b>حصن المسلم</b><small>أذكار الصباح والمساء وبعد الصلاة والنوم، في تبويب الأذكار</small></span></button></div>' +
     '<p class="muted center">يُحمَّل كل كتاب عند أول فتح ثم يعمل بدون إنترنت.</p>';
   view.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { var g = b.dataset.g; if (g === 'az') go('azkar'); else go('books', g); }; });
@@ -463,6 +466,36 @@ function hBook(id, bn, from) {
     more();
   }).catch(bFail);
 }
+
+function dList() {
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  loadGz('shubuhat').then(function (D) {
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الكتب</button><b>الرد على الشبهات</b></div>' +
+      '<input type="search" id="q" placeholder="ابحث في الأسئلة والأجوبة..." style="margin-bottom:8px"><div class="card" id="dl" style="padding:2px 10px"></div>' +
+      '<p class="muted center">المصدر: «قاموس الأسئلة الشائعة حول الإسلام»، مركز رواد الترجمة، عبر IslamHouse.com. تم تعديل بسيط على النص الأصلي، وتفاصيله في شاشة «حول التطبيق».</p>';
+    $('#bk').onclick = function () { go('books'); };
+    var N = D.items.map(function (x) { return norm(x.q + ' ' + x.a.join(' ')); });
+    function draw(f) {
+      var ws = f ? f.split(/\s+/) : [];
+      $('#dl').innerHTML = D.items.map(function (x, i) { return ws.every(function (w) { return N[i].indexOf(w) > -1; }) ? '<button class="sl" data-i="' + (i + 1) + '"><span><span class="no">' + n2a(i + 1) + '</span>' + esc(x.q) + '</span></button>' : ''; }).join('') || '<p class="center muted">لا نتائج</p>';
+      $('#dl').querySelectorAll('[data-i]').forEach(function (b) { b.onclick = function () { go('books', 'd:' + b.dataset.i); }; });
+    }
+    draw(''); $('#q').oninput = function () { draw(norm(this.value.trim())); };
+  }).catch(bFail);
+}
+function dItem(n) {
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  loadGz('shubuhat').then(function (D) {
+    var x = D.items[n - 1]; if (!x) return go('books', 'd');
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الأسئلة</button><b>سؤال ' + n2a(n) + ' من ' + n2a(D.items.length) + '</b></div>' +
+      '<div class="card"><h2 style="margin-top:0">' + esc(x.q) + '</h2>' + x.a.map(function (t) { return '<p class="ht">' + esc(t) + '</p>'; }).join('') + '</div>' +
+      '<div class="pnav"><button class="btn" id="nx"' + (n >= D.items.length ? ' disabled' : '') + '>السؤال التالي ›</button><span class="pn"></span><button class="btn alt" id="pv"' + (n <= 1 ? ' disabled' : '') + '>‹ السابق</button></div>';
+    $('#bk').onclick = function () { go('books', 'd'); };
+    $('#nx').onclick = function () { go('books', 'd:' + (n + 1)); };
+    $('#pv').onclick = function () { go('books', 'd:' + (n - 1)); };
+    window.scrollTo(0, 0);
+  }).catch(bFail);
+}
 var TMAP = null;
 function tPart(id, sn) {
   var p = TMAP ? Promise.resolve(TMAP) : fetch('tf-index.json').then(function (r) { return r.json(); }).then(function (j) { TMAP = j; return j; });
@@ -497,6 +530,7 @@ function vAbout() {
     '<li><b>القرآن الكريم:</b> النص العثماني من مشروع <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> (رخصة CC BY 3.0، النص بدون تعديل)، عبر واجهة <a href="https://alquran.cloud" target="_blank" rel="noopener">Al Quran Cloud</a>. حُذفت البسملة من بداية متن السور وعُرضت كعنوان مستقل، وهو ما يتبع المصحف.</li>' +
     '<li><b>أذكار الصباح والمساء:</b> قاعدة بيانات <a href="https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB" target="_blank" rel="noopener">Morning and Evening Adhkar DB</a> (رخصة MIT) المبنية على «حصن المسلم»، ومع كل ذكر مصدره من كتب الحديث كما في القاعدة.</li>' +
     '<li><b>أذكار بعد الصلاة وأذكار النوم:</b> مشروع <a href="https://github.com/asellam/HisnElMuslim" target="_blank" rel="noopener">HisnElMuslim</a> (رخصة MIT)، نص كتاب «حصن المسلم» بمصادر الأحاديث كما هي في المشروع.</li>' +
+    '<li><b>الرد على الشبهات:</b> نص «قاموس الأسئلة الشائعة حول الإسلام» (مركز رواد الترجمة، جمعية الدعوة والإرشاد بالربوة، المسودة الثانية 1442هـ) من موقع <a href="https://islamhouse.com/ar/books/2829544" target="_blank" rel="noopener">IslamHouse.com</a>، الذي يذكر أن محتواه يمكن نشره دون تغيير في المحتوى العلمي مع نسبته لمصدره. التعديلات الشكلية على الملف الأصلي فقط: (١) الآيات القرآنية في الملف مشفّرة بخط خاص ولا تظهر سليمة، فاستُبدلت بعبارة [آية قرآنية]، ورقم الآية بعدها كما في الأصل. (٢) رمز ☺ استُبدل بـ ﷺ. (٣) رموز الترضّي والترحّم وأسماء السور المكتوبة بخط رموز خاص حُذفت أو استُبدل اسم السورة بكلمة «آية» لأنها لا تظهر سليمة. المحتوى العلمي لم يُعدَّل.</li>' +
     '<li><b>صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، موطأ مالك، الأربعون النووية، الأربعون القدسية:</b> نصوص عربية من مشروع <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a> (رخصة Unlicense، ملك عام)، بدون تعديل على النص. أسماء الكتب بالعربية من مشروع HadithsJSONFormat (رخصة MIT) المأخوذ من sunnah.com. أرقام الأحاديث بترقيم المصدر (ترقيم فؤاد عبد الباقي لمسلم، وقد تظهر أرقام فرعية مثل ٨٫٠١ كما في المصدر).</li>' +
     '<li><b>رياض الصالحين:</b> من مشروع <a href="https://github.com/CheeseWithSauce/HadithsJSONFormat" target="_blank" rel="noopener">HadithsJSONFormat</a> (رخصة MIT)، المأخوذ من sunnah.com، بدون تعديل. أرقام الأحاديث بترقيم المصدر.</li>' +
     '<li><b>التفسير الميسر وتفسير السعدي:</b> من <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">tafsir_api</a> (رخصة الكود MIT)، والنصوص من منصة <a href="https://qul.tarteel.ai" target="_blank" rel="noopener">Tarteel QUL</a>. الكتابان من التراث المنشور، ولم نجد رخصة صريحة لنص المنصة، والنص يُعرض بدون تعديل.</li>' +
