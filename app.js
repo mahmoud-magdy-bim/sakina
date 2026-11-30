@@ -55,7 +55,7 @@ function cd(ms) { var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s /
 function hijri(d) { try { return d.toLocaleDateString('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
-var VERSION = '9 (30 نوفمبر 2026)';
+var VERSION = '10 (30 نوفمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
@@ -277,14 +277,14 @@ function readPage(Q, P, pg, hs, ha) {
 
 /* ---------- audio (streamed from everyayah.com) ---------- */
 var AUDB = 'https://everyayah.com/data/';
-var RECS = [['Minshawy_Murattal_128kbps', 'محمد صديق المنشاوي (مرتّل)'], ['Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net', 'أحمد العجمي'], ['ar.abdulmunimabdulmubdi', 'عبد المنعم عبد المبدئ (سورة كاملة)', 1]];
-var AUDS = 'https://cdn.islamic.network/quran/audio-surah/128/';
+var RECS = [['Minshawy_Murattal_128kbps', 'محمد صديق المنشاوي (مرتّل)'], ['Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net', 'أحمد العجمي'], ['ar.abdulmunimabdulmubdi', 'عبد المنعم عبد المبدئ (سورة كاملة)', { b: 'https://cdn.islamic.network/quran/audio-surah/128/ar.abdulmunimabdulmubdi/', pad: 0 }], ['Saood_ash-Shuraym_128kbps', 'سعود الشريم'], ['Ali_Jaber_64kbps', 'علي جابر'], ['Ghamadi_40kbps', 'سعد الغامدي'], ['mq.hazza', 'هزاع البلوشي (سورة كاملة، ٩١ سورة)', { b: 'https://cdn.mp3quran.net/audio/hazza-balushi/r1/', pad: 1, only: [1,6,8,12,13,14,15,17,18,19,20,21,22,25,29,30,31,32,34,35,36,37,38,39,40,41,42,43,44,45,46,47,49,50,51,52,53,54,55,56,57,61,63,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114] }]];
 function recCur() { var c = store.get('rc', RECS[0][0]); return RECS.some(function (r) { return r[0] === c; }) ? c : RECS[0][0]; }
-function isSur() { return RECS.some(function (r) { return r[0] === recCur() && r[2]; }); }
+function recObj() { return RECS.filter(function (r) { return r[0] === recCur(); })[0]; }
+function isSur() { return !!recObj()[2]; }
 var PL = { au: new Audio(), list: [], i: 0, pg: 0, on: false, adv: false, Q: null };
 PL.au.preload = 'auto'; window.PL = PL;
 function z3(n) { return String(n).padStart(3, '0'); }
-function audUrl(s, a) { if (isSur()) return AUDS + recCur() + '/' + s + '.mp3'; return AUDB + recCur() + '/' + z3(s) + z3(a) + '.mp3'; }
+function audUrl(s, a) { if (isSur()) { var o = recObj()[2]; return o.b + (o.pad ? z3(s) : s) + '.mp3'; } return AUDB + recCur() + '/' + z3(s) + z3(a) + '.mp3'; }
 function playerHtml() {
   var cur = recCur();
   return '<div class="card player"><div class="plrow"><label for="rc">القارئ:</label><select id="rc">' + RECS.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === cur ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></div>' +
@@ -304,12 +304,13 @@ function plUI() {
 }
 function plBuild(pg, segs) {
   var l = [];
-  if (isSur()) return [{ s: segs[0][0], a: 0, sur: true }];
+  if (isSur()) { var o = recObj()[2]; if (o.only && o.only.indexOf(segs[0][0]) < 0) return [{ s: segs[0][0], a: 0, sur: true, na: true }]; return [{ s: segs[0][0], a: 0, sur: true }]; }
   segs.forEach(function (g) { for (var a = g[1]; a <= g[2]; a++) { if (a === 1 && g[0] !== 1 && g[0] !== 9) l.push({ s: 1, a: 1, bsm: true }); l.push({ s: g[0], a: a }); } });
   return l;
 }
 function plPlay() {
   var it = PL.list[PL.i]; if (!it) return;
+  if (it.na) { PL.on = false; var st0 = $('#pst'); if (st0) st0.textContent = 'هذه السورة غير متوفرة بصوت هذا القارئ. اختر قارئًا آخر.'; plUI(); return; }
   PL.au.src = audUrl(it.s, it.a); PL.on = true;
   PL.au.play().catch(function () { plErr(); });
   plUI();
@@ -499,7 +500,7 @@ function vAbout() {
     '<li><b>صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، موطأ مالك، الأربعون النووية، الأربعون القدسية:</b> نصوص عربية من مشروع <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a> (رخصة Unlicense، ملك عام)، بدون تعديل على النص. أسماء الكتب بالعربية من مشروع HadithsJSONFormat (رخصة MIT) المأخوذ من sunnah.com. أرقام الأحاديث بترقيم المصدر (ترقيم فؤاد عبد الباقي لمسلم، وقد تظهر أرقام فرعية مثل ٨٫٠١ كما في المصدر).</li>' +
     '<li><b>رياض الصالحين:</b> من مشروع <a href="https://github.com/CheeseWithSauce/HadithsJSONFormat" target="_blank" rel="noopener">HadithsJSONFormat</a> (رخصة MIT)، المأخوذ من sunnah.com، بدون تعديل. أرقام الأحاديث بترقيم المصدر.</li>' +
     '<li><b>التفسير الميسر وتفسير السعدي:</b> من <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">tafsir_api</a> (رخصة الكود MIT)، والنصوص من منصة <a href="https://qul.tarteel.ai" target="_blank" rel="noopener">Tarteel QUL</a>. الكتابان من التراث المنشور، ولم نجد رخصة صريحة لنص المنصة، والنص يُعرض بدون تعديل.</li>' +
-    '<li><b>التلاوات الصوتية:</b> تُبَثّ من الإنترنت ولا تُحمَّل ولا تُحفظ على الموقع. المنشاوي والعجمي آية بآية من <a href="https://everyayah.com" target="_blank" rel="noopener">EveryAyah.com</a>، وعبد المنعم عبد المبدئ (سورة كاملة) من شبكة Islamic Network (<a href="https://alquran.cloud" target="_blank" rel="noopener">alquran.cloud</a>). حقوق التلاوات لأصحابها من القرّاء، ويمكن إزالة أي تلاوة بطلب منهم.</li>' +
+    '<li><b>التلاوات الصوتية:</b> تُبَثّ من الإنترنت ولا تُحمَّل ولا تُحفظ على الموقع. المنشاوي والعجمي والشريم وعلي جابر وسعد الغامدي آية بآية من <a href="https://everyayah.com" target="_blank" rel="noopener">EveryAyah.com</a>. عبد المنعم عبد المبدئ (سورة كاملة) من شبكة Islamic Network (<a href="https://alquran.cloud" target="_blank" rel="noopener">alquran.cloud</a>). هزاع البلوشي (سورة كاملة) من <a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran.net</a>. حقوق التلاوات لأصحابها من القرّاء، ويمكن إزالة أي تلاوة بطلب منهم.</li>' +
     '<li><b>صفحات المصحف:</b> نسخة مصحف المدينة النبوية الرقمية (برواية حفص) من <a href="https://qurancomplex.gov.sa/mushaf-printing" target="_blank" rel="noopener">مجمع الملك فهد لطباعة المصحف الشريف</a>، الذي أتاح نشرها لعموم المسلمين مجانًا في التطبيقات والمواقع. الصور بصيغة SVG محوّلة من ملفات المجمع بواسطة مشروع <a href="https://github.com/batoulapps/quran-svg" target="_blank" rel="noopener">quran-svg</a> (رخصة MIT)، وتُحمَّل من شبكة jsDelivr ولا تُعدَّل.</li>' +
     '<li><b>مواقيت الصلاة:</b> مكتبة <a href="https://github.com/batoulapps/adhan-js" target="_blank" rel="noopener">Adhan</a> (رخصة MIT).</li>' +
     '<li><b>الخط:</b> Amiri و Amiri Quran (رخصة SIL OFL).</li></ul>' +
