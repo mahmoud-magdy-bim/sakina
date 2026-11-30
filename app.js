@@ -55,7 +55,7 @@ function cd(ms) { var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s /
 function hijri(d) { try { return d.toLocaleDateString('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
-var VERSION = '8 (29 نوفمبر 2026)';
+var VERSION = '9 (30 نوفمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
@@ -391,6 +391,11 @@ var HCOL = [
   ['bukhari', 'صحيح البخاري', 'الإمام محمد بن إسماعيل البخاري', '٧٥٨٠ حديثًا | ١٫٤ ميجا'],
   ['muslim', 'صحيح مسلم', 'الإمام مسلم بن الحجاج النيسابوري', '٧٣٦٠ حديثًا | ١٫١ ميجا'],
   ['riyad', 'رياض الصالحين', 'الإمام يحيى بن شرف النووي', '١٨٩٦ حديثًا | ٠٫٢ ميجا'],
+  ['abudawud', 'سنن أبي داود', 'الإمام أبو داود السجستاني', '٥٢٧٢ حديثًا | ٠٫٨ ميجا'],
+  ['tirmidhi', 'جامع الترمذي', 'الإمام أبو عيسى الترمذي', '٣٩٢٤ حديثًا | ٠٫٨ ميجا'],
+  ['nasai', 'سنن النسائي', 'الإمام أحمد بن شعيب النسائي', '٥٦٧٩ حديثًا | ٠٫٧ ميجا'],
+  ['ibnmajah', 'سنن ابن ماجه', 'الإمام ابن ماجه القزويني', '٤٣٣٨ حديثًا | ٠٫٦ ميجا'],
+  ['malik', 'موطأ الإمام مالك', 'الإمام مالك بن أنس', '١٨٢٩ حديثًا | ٠٫٣ ميجا'],
   ['nawawi', 'الأربعون النووية', 'الإمام النووي', '٤٢ حديثًا'],
   ['qudsi', 'الأربعون القدسية', 'الأحاديث القدسية الأربعون', '٤٠ حديثًا']
 ];
@@ -491,7 +496,7 @@ function vAbout() {
     '<li><b>القرآن الكريم:</b> النص العثماني من مشروع <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> (رخصة CC BY 3.0، النص بدون تعديل)، عبر واجهة <a href="https://alquran.cloud" target="_blank" rel="noopener">Al Quran Cloud</a>. حُذفت البسملة من بداية متن السور وعُرضت كعنوان مستقل، وهو ما يتبع المصحف.</li>' +
     '<li><b>أذكار الصباح والمساء:</b> قاعدة بيانات <a href="https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB" target="_blank" rel="noopener">Morning and Evening Adhkar DB</a> (رخصة MIT) المبنية على «حصن المسلم»، ومع كل ذكر مصدره من كتب الحديث كما في القاعدة.</li>' +
     '<li><b>أذكار بعد الصلاة وأذكار النوم:</b> مشروع <a href="https://github.com/asellam/HisnElMuslim" target="_blank" rel="noopener">HisnElMuslim</a> (رخصة MIT)، نص كتاب «حصن المسلم» بمصادر الأحاديث كما هي في المشروع.</li>' +
-    '<li><b>صحيح البخاري، صحيح مسلم، الأربعون النووية، الأربعون القدسية:</b> نصوص عربية من مشروع <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a> (رخصة Unlicense، ملك عام)، بدون تعديل على النص. أسماء الكتب بالعربية من مشروع HadithsJSONFormat (رخصة MIT) المأخوذ من sunnah.com. أرقام الأحاديث بترقيم المصدر (ترقيم فؤاد عبد الباقي لمسلم، وقد تظهر أرقام فرعية مثل ٨٫٠١ كما في المصدر).</li>' +
+    '<li><b>صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، موطأ مالك، الأربعون النووية، الأربعون القدسية:</b> نصوص عربية من مشروع <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a> (رخصة Unlicense، ملك عام)، بدون تعديل على النص. أسماء الكتب بالعربية من مشروع HadithsJSONFormat (رخصة MIT) المأخوذ من sunnah.com. أرقام الأحاديث بترقيم المصدر (ترقيم فؤاد عبد الباقي لمسلم، وقد تظهر أرقام فرعية مثل ٨٫٠١ كما في المصدر).</li>' +
     '<li><b>رياض الصالحين:</b> من مشروع <a href="https://github.com/CheeseWithSauce/HadithsJSONFormat" target="_blank" rel="noopener">HadithsJSONFormat</a> (رخصة MIT)، المأخوذ من sunnah.com، بدون تعديل. أرقام الأحاديث بترقيم المصدر.</li>' +
     '<li><b>التفسير الميسر وتفسير السعدي:</b> من <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">tafsir_api</a> (رخصة الكود MIT)، والنصوص من منصة <a href="https://qul.tarteel.ai" target="_blank" rel="noopener">Tarteel QUL</a>. الكتابان من التراث المنشور، ولم نجد رخصة صريحة لنص المنصة، والنص يُعرض بدون تعديل.</li>' +
     '<li><b>التلاوات الصوتية:</b> تُبَثّ من الإنترنت ولا تُحمَّل ولا تُحفظ على الموقع. المنشاوي والعجمي آية بآية من <a href="https://everyayah.com" target="_blank" rel="noopener">EveryAyah.com</a>، وعبد المنعم عبد المبدئ (سورة كاملة) من شبكة Islamic Network (<a href="https://alquran.cloud" target="_blank" rel="noopener">alquran.cloud</a>). حقوق التلاوات لأصحابها من القرّاء، ويمكن إزالة أي تلاوة بطلب منهم.</li>' +
