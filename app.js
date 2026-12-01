@@ -58,14 +58,14 @@ function hijri(d, full) { try { var x = new Date(d.getTime() + hadj() * 864e5); 
 function greg(d) { try { return d.toLocaleDateString('ar-EG-u-ca-gregory', dopt({ day: 'numeric', month: 'long', year: 'numeric' })); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
-var VERSION = '14 (1 ديسمبر 2026)';
+var VERSION = '15 (1 ديسمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
   document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === (tab === 'about' ? '' : tab)); });
-  var titles = { home: 'سكينة', azkar: 'الأذكار', tasbih: 'السبحة', prayer: 'المواقيت والقبلة', quran: 'القرآن الكريم', rec: 'تسميع القرآن', books: 'الكتب الإسلامية', about: 'عن التطبيق' };
+  var titles = { home: 'سكينة', azkar: 'الأذكار', tasbih: 'السبحة', prayer: 'المواقيت والقبلة', quran: 'القرآن الكريم', rec: 'تسميع القرآن', hajj: 'الحج والعمرة', books: 'الكتب الإسلامية', about: 'عن التطبيق' };
   $('#title').textContent = titles[tab];
-  ({ home: vHome, azkar: vAzkar, tasbih: vTasbih, prayer: vPrayer, quran: vQuran, rec: vRec, books: vBooks, about: vAbout })[tab]();
+  ({ home: vHome, azkar: vAzkar, tasbih: vTasbih, prayer: vPrayer, quran: vQuran, rec: vRec, hajj: vHajj, books: vBooks, about: vAbout })[tab]();
 }
 
 function isIOS() { var ua = navigator.userAgent || ''; return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
@@ -91,6 +91,7 @@ function vHome() {
     '<button class="tile" data-go="tasbih"><span class="e">📿</span>السبحة<small>العدّاد: ' + n2a(store.get('total', 0)) + '</small></button>' +
     '<button class="tile" data-go="prayer"><span class="e">🧭</span>المواقيت والقبلة<small>' + esc(loc().name) + '</small></button>' +
     '<button class="tile" data-go="quran" ' + (last ? 'data-a="' + last.s + ':' + last.a + '"' : '') + '><span class="e">📖</span>القرآن الكريم<small>' + (last ? 'أكمل من آخر وقوف' : 'ابدأ القراءة') + '</small></button>' +
+    '<button class="tile" data-go="hajj"><span class="e">🕋</span>الحج والعمرة<small>المناسك والفضل</small></button>' +
     '<button class="tile" data-go="rec"><span class="e">🎙️</span>تسميع القرآن<small>اسمع تلاوتك وراجعها</small></button>' +
     '<button class="tile" data-go="books"><span class="e">📚</span>الكتب الإسلامية<small>البخاري ومسلم والتفسير</small></button>' +
     '<button class="tile" data-go="quran" data-a="bm"><span class="e">🔖</span>علامات الوقوف<small>' + (bmAll().length ? n2a(bmAll().length) + ' علامة' : 'لا توجد بعد') + '</small></button>' +
@@ -562,6 +563,70 @@ function vAbout() {
     '<p class="muted">يُرجى الرجوع إلى أهل العلم في الأحكام. المواقيت والقبلة حسابات تقريبية.</p></div>';
 }
 
+/* ---------- الحج والعمرة ---------- */
+var HSEG = 'fadl';
+function vHajj() {
+  var seg = [['fadl', 'الفضل'], ['umrah', 'العمرة'], ['hajj', 'الحج']];
+  var h = '<div class="rd-head"><button class="btn alt" id="hbk">‹ الرئيسية</button><b>الحج والعمرة</b></div>' +
+    '<div class="seg">' + seg.map(function (s) { return '<button data-h="' + s[0] + '" class="' + (HSEG === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+    (HSEG === 'fadl' ? hFadl() : HSEG === 'umrah' ? hUmrah() : hHajjDays()) +
+    '<div class="card"><h2>المصادر</h2><ul class="steps">' +
+    '<li><a href="https://awkafonline.gov.eg/events-and-seasons-articles/241/10401/" target="_blank" rel="noopener">دليل أداء مناسك الحج والعمرة</a> — وزارة الأوقاف المصرية.</li>' +
+    '<li><a href="https://risala.prh.gov.sa/ar/content/63" target="_blank" rel="noopener">صفة العمرة</a> — الشيخ عبد العزيز بن باز، رسالة الحرمين.</li>' +
+    '<li><a href="https://binbaz.org.sa/fatwas/11982" target="_blank" rel="noopener">صفة العمرة</a> و<a href="https://binbaz.org.sa/fatwas/6887" target="_blank" rel="noopener">أنساك الحج الثلاثة</a> — موقع الشيخ ابن باز.</li>' +
+    '<li>نصوص القرآن من مشروع <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a>، والأحاديث من مصادر التطبيق نفسها (صحيح البخاري وسنن ابن ماجه).</li></ul>' +
+    '<p class="muted">هذا ملخص، وتفاصيل الفقه تختلف بين المذاهب. اتبع ما يوضحه لك شيخك أو مشرف الحملة.</p></div>';
+  view.innerHTML = h;
+  $('#hbk').onclick = function () { go('home'); };
+  view.querySelectorAll('[data-h]').forEach(function (b) { b.onclick = function () { HSEG = b.dataset.h; vHajj(); window.scrollTo(0, 0); }; });
+}
+function hFadl() {
+  return '<div class="card"><h2>فضل الحج والعمرة</h2>' +
+    '<p class="ayah">﴿وَلِلَّهِ عَلَى ٱلنَّاسِ حِجُّ ٱلْبَيْتِ مَنِ ٱسْتَطَاعَ إِلَيْهِ سَبِيلًا﴾</p><p class="src center">آل عمران: ٩٧</p>' +
+    '<p class="ayah">﴿وَأَتِمُّوا۟ ٱلْحَجَّ وَٱلْعُمْرَةَ لِلَّهِ﴾</p><p class="src center">البقرة: ١٩٦</p>' +
+    '<p class="ayah">﴿فَمَن فَرَضَ فِيهِنَّ ٱلْحَجَّ فَلَا رَفَثَ وَلَا فُسُوقَ وَلَا جِدَالَ فِى ٱلْحَجِّ﴾</p><p class="src center">البقرة: ١٩٧</p></div>' +
+    '<div class="card"><h2>من السنة</h2>' +
+    '<div class="hd"><div class="ht">«مَنْ حَجَّ لِلَّهِ فَلَمْ يَرْفُثْ وَلَمْ يَفْسُقْ رَجَعَ كَيَوْمِ وَلَدَتْهُ أُمُّهُ»</div><p class="src">صحيح البخاري: ١٥٢١</p></div>' +
+    '<div class="hd"><div class="ht">«الْعُمْرَةُ إِلَى الْعُمْرَةِ كَفَّارَةٌ لِمَا بَيْنَهُمَا، وَالْحَجُّ الْمَبْرُورُ لَيْسَ لَهُ جَزَاءٌ إِلَّا الْجَنَّةُ»</div><p class="src">صحيح البخاري: ١٧٧٣</p></div>' +
+    '<div class="hd"><div class="ht">«الْحُجَّاجُ وَالْعُمَّارُ وَفْدُ اللَّهِ، إِنْ دَعَوْهُ أَجَابَهُمْ، وَإِنِ اسْتَغْفَرُوهُ غَفَرَ لَهُمْ»</div><p class="src">سنن ابن ماجه: ٢٨٩٢</p></div></div>' +
+    '<div class="card"><h2>شروط وجوب الحج</h2><p>الإسلام، والبلوغ، والعقل، والاستطاعة بدنًا ومالًا. ويُستحب المبادرة بالحج متى توفرت الاستطاعة.</p>' +
+    '<p class="muted">الحج ركن من أركان الإسلام الخمسة، وهو واجب مرة في العمر على المستطيع.</p></div>';
+}
+function hUmrah() {
+  return '<div class="card"><h2>مناسك العمرة</h2><ol class="steps">' +
+    '<li><b>الإحرام:</b> عند الميقات تغتسل وتتنظف وتتطيب في بدنك قبل النية، ثم يلبس الرجل إزارًا ورداءً وتلبس المرأة ملابسها الساترة غير اللافتة. تنوي بقلبك وتقول: «لبيك اللهم عمرة»، ثم تُكثر من التلبية: «لَبَّيْكَ اللَّهُمَّ لَبَّيْكَ، لَبَّيْكَ لَا شَرِيكَ لَكَ لَبَّيْكَ، إِنَّ الْحَمْدَ وَالنِّعْمَةَ لَكَ وَالْمُلْكَ، لَا شَرِيكَ لَكَ».</li>' +
+    '<li><b>دخول المسجد الحرام:</b> تقدّم رجلك اليمنى وتدعو بدعاء دخول المسجد، وتكبّر عند رؤية الكعبة.</li>' +
+    '<li><b>الطواف:</b> سبعة أشواط تبدأ من الحجر الأسود وتنتهي عنده، والكعبة عن يسارك. تستلم الحجر وتكبّر إن تيسّر، وإلا أشرت إليه من بعيد. وتدعو وتذكر الله، ومن أفضل الدعاء: ﴿رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ﴾.</li>' +
+    '<li><b>ركعتان</b> بعد الطواف خلف مقام إبراهيم إن تيسّر، وإلا في أي مكان في المسجد الحرام.</li>' +
+    '<li><b>السعي:</b> سبعة أشواط من الصفا إلى المروة، تبدأ بالصفا وتختم بالمروة، وتقف على كل منهما مستقبلًا القبلة تدعو وتكبّر.</li>' +
+    '<li><b>الحلق أو التقصير:</b> يحلق الرجل أو يقصّر، والتقصير أفضل في العمرة حتى يبقى الحلق للحج، والمرأة تقصّر من أطراف شعرها ولا تحلق.</li></ol>' +
+    '<p class="muted">بهذا تمّت العمرة، وحلّ لك كل ما كان محرمًا عليك بالإحرام.</p>' +
+    '<p class="src">المصدر: كتيّب «صفة العمرة» للشيخ عبد العزيز بن باز، و«دليل أداء مناسك الحج والعمرة» لوزارة الأوقاف المصرية.</p></div>' +
+    '<div class="card"><h2>محظورات الإحرام</h2><ul class="steps">' +
+    '<li>تغطية الرأس للرجل، وحلق الشعر، وتقليم الأظافر.</li>' +
+    '<li>الطيب في البدن أو الثوب.</li>' +
+    '<li>لبس المخيط للرجل (القميص والبنطال ونحوهما).</li>' +
+    '<li>الجماع ومقدماته.</li>' +
+    '<li>صيد البر وقطع شجر الحرم.</li>' +
+    '<li>للمرأة: النقاب والقفازان.</li></ul>' +
+    '<p class="muted">من فعل شيئًا منها فعليه فدية على التفصيل المذكور في كتب الفقه، والجماع قبل التحلل الأول يفسد الحج. والنسيان والجهل لا يُسقطان الفدية عند جمهور أهل العلم.</p></div>';
+}
+function hHajjDays() {
+  return '<div class="card"><h2>أنواع النسك</h2>' +
+    '<div class="hd"><div class="hn">التمتع</div><div class="ht">عمرة كاملة ثم تحلل، ثم إحرام بالحج يوم التروية، وعليه هدي.</div></div>' +
+    '<div class="hd"><div class="hn">القران</div><div class="ht">إحرام بالحج والعمرة معًا، ويبقى محرمًا حتى يوم النحر، وعليه هدي.</div></div>' +
+    '<div class="hd"><div class="hn">الإفراد</div><div class="ht">إحرام بالحج وحده.</div></div>' +
+    '<p class="muted">الأنساك الثلاثة جائزة، والأفضل التمتع لمن لم يسق الهدي.</p></div>' +
+    '<div class="card"><h2>أيام الحج</h2><ol class="steps">' +
+    '<li><b>٨ ذو الحجة (التروية):</b> المتمتع يُحرم بالحج من مكانه بمكة ويُلبّي، ثم يتوجه إلى منى فيصلي بها الظهر ويبيت ليلته. والمبيت بمنى سنة، فلو ذهب إلى عرفة مباشرة فحجه صحيح.</li>' +
+    '<li><b>٩ (عرفة):</b> الوقوف بعرفة هو الركن الأعظم، قال ﷺ: «الْحَجُّ عَرَفَةُ». ووقته من طلوع فجر التاسع إلى طلوع فجر يوم النحر، وأقله لحظة، والأكمل الجمع بين النهار والليل. وتُصلى الظهر والعصر قصرًا وجمع تقديم، ويُكثر من الدعاء.</li>' +
+    '<li><b>ليلة ١٠ (مزدلفة):</b> بعد غروب الشمس تفيض إلى مزدلفة، فتصلي المغرب والعشاء جمع تأخير، وتبيت وتصلي الفجر، وتجمع حصى الجمرات.</li>' +
+    '<li><b>١٠ (يوم النحر):</b> رمي جمرة العقبة بسبع حصيات تكبيرًا مع كل حصاة، ثم الهدي للمتمتع، ثم الحلق أو التقصير (التحلل الأول: يحل الطيب ولبس المخيط)، ثم طواف الإفاضة والسعي (التحلل الأكبر).</li>' +
+    '<li><b>١١ و١٢ و١٣ (التشريق):</b> المبيت بمنى، ورمي الجمرات الثلاث كل يوم: الصغرى ثم الوسطى ثم العقبة، كل جمرة بسبع حصيات. ومن تعجّل خرج بعد رمي اليوم الثاني عشر قبل الغروب.</li>' +
+    '<li><b>طواف الوداع:</b> آخر عهدك بالبيت قبل السفر، وهو سنة عند جمهور أهل العلم.</li></ol></div>' +
+    '<div class="card"><h2>لو قدّمت أو أخّرت</h2><p>لو قدّم الحاج أو أخّر بين أعمال يوم النحر (الرمي والهدي والحلق والطواف) فحجه صحيح؛ فقد سأل النبي ﷺ رجالٌ في حجة الوداع عن التقديم والتأخير فقال: «افْعَلْ وَلَا حَرَجَ».</p>' +
+    '<p class="src">المصدر: «دليل أداء مناسك الحج والعمرة» لوزارة الأوقاف المصرية، ومناسك الشيخ ابن باز.</p></div>';
+}
 /* ---------- تسميع القرآن (مراجعة تقريبية بالصوت) ---------- */
 var RCL = { s: 1, a: 1, on: false, want: false, fin: '', itr: '', exp: [], raw: [], restarts: 0, r: null };
 function rclSR() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
