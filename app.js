@@ -58,7 +58,7 @@ function hijri(d, full) { try { var x = new Date(d.getTime() + hadj() * 864e5); 
 function greg(d) { try { return d.toLocaleDateString('ar-EG-u-ca-gregory', dopt({ day: 'numeric', month: 'long', year: 'numeric' })); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
-var VERSION = '16 (1 ديسمبر 2026)';
+var VERSION = '17 (1 ديسمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
@@ -441,8 +441,10 @@ function mlList() {
       h += '<p class="muted center">' + esc(c.t) + '</p><div class="card" style="padding:2px 10px">' +
         c.s.map(function (s, si) { return '<button class="sl" data-c="' + ci + '" data-s="' + si + '"><span>' + esc(s.t || c.t) + '</span><small>' + n2a(s.p.length) + '</small></button>'; }).join('') + '</div>';
     });
+    h += '<div class="card"><p style="margin:0 0 6px"><b>ملحق مستقل</b></p><p class="muted" style="margin:0 0 8px">فضل الصدقات والأعمال الخيرية بالآيات والأحاديث. أُضيف بطلبك وليس من نص الكتاب.</p><button class="btn alt" id="sdl">افتح الملحق</button></div>';
     view.innerHTML = h;
     $('#bk').onclick = function () { go('books'); };
+    $('#sdl').onclick = function () { go('books', 'sd'); };
     view.querySelectorAll('[data-c]').forEach(function (b) { b.onclick = function () { go('books', 'm:' + b.dataset.c + ':' + b.dataset.s); }; });
   }).catch(bFail);
 }
@@ -476,6 +478,51 @@ function mlRead(ci, si) {
   }).catch(bFail);
 }
 
+/* ---------- ملحق: فضل الصدقات والأعمال الخيرية ---------- */
+function vSadaqat() {
+  var A = [
+    ['مَّثَلُ ٱلَّذِينَ يُنفِقُونَ أَمْوَٰلَهُمْ فِى سَبِيلِ ٱللَّهِ كَمَثَلِ حَبَّةٍ أَنۢبَتَتْ سَبْعَ سَنَابِلَ فِى كُلِّ سُنۢبُلَةٍۢ مِّا۟ئَةُ حَبَّةٍۢ ۗ وَٱللَّهُ يُضَٰعِفُ لِمَن يَشَآءُ ۗ وَٱللَّهُ وَٰسِعٌ عَلِيمٌ', 'البقرة: ٢٦١'],
+    ['ٱلَّذِينَ يُنفِقُونَ أَمْوَٰلَهُم بِٱلَّيْلِ وَٱلنَّهَارِ سِرًّا وَعَلَانِيَةً فَلَهُمْ أَجْرُهُمْ عِندَ رَبِّهِمْ وَلَا خَوْفٌ عَلَيْهِمْ وَلَا هُمْ يَحْزَنُونَ', 'البقرة: ٢٧٤'],
+    ['وَمَثَلُ ٱلَّذِينَ يُنفِقُونَ أَمْوَٰلَهُمُ ٱبْتِغَآءَ مَرْضَاتِ ٱللَّهِ وَتَثْبِيتًۭا مِّنْ أَنفُسِهِمْ كَمَثَلِ جَنَّةٍۭ بِرَبْوَةٍ أَصَابَهَا وَابِلٌۭ فَـَٔاتَتْ أُكُلَهَا ضِعْفَيْنِ فَإِن لَّمْ يُصِبْهَا وَابِلٌۭ فَطَلٌّۭ ۗ وَٱللَّهُ بِمَا تَعْمَلُونَ بَصِيرٌ', 'البقرة: ٢٦٥'],
+    ['مَّن ذَا ٱلَّذِى يُقْرِضُ ٱللَّهَ قَرْضًا حَسَنًۭا فَيُضَٰعِفَهُۥ لَهُۥٓ أَضْعَافًۭا كَثِيرَةًۭ ۚ وَٱللَّهُ يَقْبِضُ وَيَبْصُۜطُ وَإِلَيْهِ تُرْجَعُونَ', 'البقرة: ٢٤٥'],
+    ['إِنَّ ٱلْمُصَّدِّقِينَ وَٱلْمُصَّدِّقَٰتِ وَأَقْرَضُوا۟ ٱللَّهَ قَرْضًا حَسَنًۭا يُضَٰعَفُ لَهُمْ وَلَهُمْ أَجْرٌۭ كَرِيمٌۭ', 'الحديد: ١٨']
+  ];
+  var H = [
+    ['«مَنْ تَصَدَّقَ بِعَدْلِ تَمْرَةٍ مِنْ كَسْبٍ طَيِّبٍ، وَلَا يَقْبَلُ اللَّهُ إِلَّا الطَّيِّبَ، وَإِنَّ اللَّهَ يَتَقَبَّلُهَا بِيَمِينِهِ، ثُمَّ يُرَبِّيهَا لِصَاحِبِهِ كَمَا يُرَبِّي أَحَدُكُمْ فَلُوَّهُ حَتَّى تَكُونَ مِثْلَ الْجَبَلِ»', 'صحيح البخاري: ١٤١٠'],
+    ['«اتَّقُوا النَّارَ وَلَوْ بِشِقِّ تَمْرَةٍ»', 'صحيح البخاري: ١٤١٧'],
+    ['«كُلُّ سُلَامَى مِنَ النَّاسِ عَلَيْهِ صَدَقَةٌ كُلَّ يَوْمٍ تَطْلُعُ فِيهِ الشَّمْسُ: يَعْدِلُ بَيْنَ الِاثْنَيْنِ صَدَقَةٌ، وَيُعِينُ الرَّجُلَ عَلَى دَابَّتِهِ فَيَحْمِلُ عَلَيْهَا أَوْ يَرْفَعُ عَلَيْهَا مَتَاعَهُ صَدَقَةٌ، وَالْكَلِمَةُ الطَّيِّبَةُ صَدَقَةٌ، وَكُلُّ خَطْوَةٍ يَخْطُوهَا إِلَى الصَّلَاةِ صَدَقَةٌ، وَيُمِيطُ الْأَذَى عَنِ الطَّرِيقِ صَدَقَةٌ»', 'صحيح البخاري: ٢٩٨٩'],
+    ['«إِذَا مَاتَ الْإِنْسَانُ انْقَطَعَ عَنْهُ عَمَلُهُ إِلَّا مِنْ ثَلَاثَةٍ: إِلَّا مِنْ صَدَقَةٍ جَارِيَةٍ، أَوْ عِلْمٍ يُنْتَفَعُ بِهِ، أَوْ وَلَدٍ صَالِحٍ يَدْعُو لَهُ»', 'صحيح مسلم: ١٦٣١']
+  ];
+  var h = '<div class="rd-head"><button class="btn alt" id="sbk">‹ الكتب</button><b>فضل الصدقات</b></div>' +
+    '<div class="card"><p class="muted" style="margin:0">ملحق مستقل أُضيف بطلبك. ليس من نص كتاب «ما لا يسع المسلم جهله» ولا يُنسب لمؤلفيه، ونص الكتاب الأصلي لم يُعدَّل.</p></div>' +
+    '<div class="card"><h2>من القرآن</h2>' + A.map(function (a) { return '<p class="ayah">﴿' + a[0] + '﴾</p><p class="src center">' + a[1] + '</p>'; }).join('') + '</div>' +
+    '<div class="card"><h2>من السنة</h2>' + H.map(function (x) { return '<div class="hd"><div class="ht">' + x[0] + '</div><p class="src">' + x[1] + '</p></div>'; }).join('') + '</div>' +
+    '<div class="card"><h2>أبواب العمل الخيري</h2><ul class="steps">' +
+    '<li><b>الصدقة نوعان:</b> زكاة مفروضة، وصدقة تطوع. الزكاة حق معلوم في المال، والتطوع بابُه واسع لا حدّ له.</li>' +
+    '<li><b>القليل يُقبل:</b> «اتَّقُوا النَّارَ وَلَوْ بِشِقِّ تَمْرَةٍ»، فالمعوّل على صدق النية لا على كِبَر المبلغ.</li>' +
+    '<li><b>الصدقة الجارية:</b> وقفٌ أو ماء أو علم أو مصحف أو ما ينفع الناس بعد موت صاحبه، وهي التي يبقى أجرها.</li>' +
+    '<li><b>صدقة بغير المال:</b> العدل بين اثنين، وإعانة صاحب الدابة، والكلمة الطيبة، والخطوة إلى الصلاة، وإماطة الأذى عن الطريق.</li>' +
+    '<li><b>إخفاؤها:</b> أفضل من إظهارها، ومن السبعة الذين يظلهم الله يوم القيامة رجلٌ تصدق بصدقة فأخفاها (صحيح مسلم: ١٠٣١).</li>' +
+    '<li><b>الإنفاق في الشدة أعظم:</b> ﴿وَيُؤْثِرُونَ عَلَىٰٓ أَنفُسِهِمْ وَلَوْ كَانَ بِهِمْ خَصَاصَةٌۭ﴾ [الحشر: ٩].</li></ul></div>' +
+    '<div class="card"><h2>المصادر</h2><ul class="steps">' +
+    '<li>نصوص القرآن من مشروع <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> (نص عثماني بدون تعديل).</li>' +
+    '<li>الأحاديث من نفس بيانات التطبيق (صحيح البخاري وصحيح مسلم)، والمتن مذكور بدون السند.</li></ul>' +
+    '<p class="muted">هذا ملحق للتذكير، وتفاصيل أحكام الصدقة والزكاة تُراجع مع أهل العلم.</p></div>';
+  view.innerHTML = h;
+  $('#sbk').onclick = function () { go('books'); };
+}
+/* ---------- كتاب المصلح والصاوي: تعريف ورابط المصدر ---------- */
+function msInfo() {
+  view.innerHTML = '<div class="rd-head"><button class="btn alt" id="mbk">‹ الكتب</button><b>ما لا يسع المسلم جهله</b></div>' +
+    '<div class="card"><p style="margin:0 0 6px"><b>تأليف:</b> عبد الله بن عبد العزيز المصلح، وصلاح بن عبد الله الصاوي.</p>' +
+    '<p class="muted" style="margin:0">نسخة أخرى من الكتاب غير نسخة اللجنة العلمية بالحرمين الموجودة في التطبيق بنصها الكامل. هذه النسخة ٣٣٨ صفحة، ولا يوجد منها نصّ رقمي سليم يمكن نسخه بأمانة، ولم أجد فيها إذنًا صريحًا بإعادة النشر، فالمعروض هنا تعريف بها ورابط لقراءتها من مصدرها.</p></div>' +
+    '<div class="card"><h2>اقرأها من المصدر</h2><ul class="steps">' +
+    '<li><a href="https://ar.islamway.net/book/23668" target="_blank" rel="noopener">صفحة الكتاب على طريق الإسلام</a></li>' +
+    '<li><a href="https://books.islamway.net/1/61/549_almoslim_alsawy.pdf" target="_blank" rel="noopener">النسخة الكاملة PDF (٣٣٨ صفحة)</a></li></ul>' +
+    '<p class="muted">الرابطان يفتحان في المتصفح ويحتاجان إنترنت.</p></div>';
+  $('#mbk').onclick = function () { go('books'); };
+}
+
 function vBooks() {
   var a = arg ? String(arg).split(':') : [];
   if (a[0] === 'h' && a[2] !== undefined && a[2] !== '') return hBook(a[1], +a[2], +a[3] || 0);
@@ -485,11 +532,16 @@ function vBooks() {
   if (a[0] === 'd') return dList();
   if (a[0] === 'm' && a[1] !== undefined && a[2] !== undefined) return mlRead(+a[1], +a[2]);
   if (a[0] === 'm') return mlList();
+  if (a[0] === 'ms') return msInfo();
+  if (a[0] === 'sd') return vSadaqat();
   if (a[0] === 't') return tList(a[1]);
   view.innerHTML = '<p class="muted center">كتب الحديث</p><div class="card" style="padding:2px 10px">' + HCOL.map(function (c) { return '<button class="sl bk" data-g="h:' + c[0] + '"><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span><small>' + c[3] + '</small></button>'; }).join('') + '</div>' +
     '<p class="muted center">التفسير</p><div class="card" style="padding:2px 10px">' + TAF.map(function (c) { return '<button class="sl bk" data-g="t:' + c[0] + '"><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span><small>' + c[3] + '</small></button>'; }).join('') + '</div>' +
     '<p class="muted center">الرد على الشبهات</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="d"><span><b>الرد على الشبهات</b><small>قاموس الأسئلة الشائعة حول الإسلام، ٢٢٢ سؤالًا وجوابًا (مركز رواد الترجمة، IslamHouse)</small></span><small>٠٫٣ ميجا</small></button></div>' +
-    '<p class="muted center">العقيدة وأحكام الإسلام</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="m"><span><b>ما لا يسع المسلم جهله</b><small>اللجنة العلمية برئاسة الشؤون الدينية بالمسجد الحرام والمسجد النبوي — العقيدة والعبادات والمعاملات</small></span><small>٠٫٠٤ ميجا</small></button></div>' +
+    '<p class="muted center">العقيدة وأحكام الإسلام</p><div class="card" style="padding:2px 10px">' +
+    '<button class="sl bk" data-g="m"><span><b>ما لا يسع المسلم جهله</b><small>اللجنة العلمية برئاسة الشؤون الدينية بالمسجد الحرام والمسجد النبوي — النص الكامل داخل التطبيق</small></span><small>٠٫١٦ ميجا</small></button>' +
+    '<button class="sl bk" data-g="ms"><span><b>ما لا يسع المسلم جهله</b><small>عبد الله بن عبد العزيز المصلح وصلاح بن عبد الله الصاوي — تعريف ورابط للمصدر (٣٣٨ صفحة)</small></span><small>رابط</small></button></div>' +
+    '<p class="muted center">ملاحق</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="sd"><span><b>فضل الصدقات والأعمال الخيرية</b><small>ملحق مستقل بالآيات والأحاديث، ليس من نص أي كتاب</small></span><small>جديد</small></button></div>'
     '<p class="muted center">حصن المسلم</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="az"><span><b>حصن المسلم</b><small>أذكار الصباح والمساء وبعد الصلاة والنوم، في تبويب الأذكار</small></span></button></div>' +
     '<p class="muted center">يُحمَّل كل كتاب عند أول فتح ثم يعمل بدون إنترنت.</p>';
   view.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { var g = b.dataset.g; if (g === 'az') go('azkar'); else go('books', g); }; });
@@ -607,6 +659,7 @@ function vAbout() {
     '<li><b>أذكار بعد الصلاة وأذكار النوم:</b> مشروع <a href="https://github.com/asellam/HisnElMuslim" target="_blank" rel="noopener">HisnElMuslim</a> (رخصة MIT)، نص كتاب «حصن المسلم» بمصادر الأحاديث كما هي في المشروع.</li>' +
     '<li><b>الرد على الشبهات:</b> نص «قاموس الأسئلة الشائعة حول الإسلام» (مركز رواد الترجمة، جمعية الدعوة والإرشاد بالربوة، المسودة الثانية 1442هـ) من موقع <a href="https://islamhouse.com/ar/books/2829544" target="_blank" rel="noopener">IslamHouse.com</a>، الذي يذكر أن محتواه يمكن نشره دون تغيير في المحتوى العلمي مع نسبته لمصدره. النص معروض كاملًا كما في الأصل: الآيات القرآنية (وكانت مشفّرة بخطوط خاصة في الملف) كُتبت بنص قرآني قياسي مطابق لنص المصحف المطبوع (مصدر النص: Tanzil.net)، وأرقام الآيات وأسماء السور كما في الأصل، والألفاظ الشرفية (مثل ﷺ ورضي الله عنه وسبحانه وتعالى) كُتبت نصًّا كما دلّت عليها رموز الملف، والأسئلة الخمسة المدموجة فُصلت إلى ٢٢٢ سؤالًا كما في ترتيب الكتاب. تصحيح واحد: في سؤال ١٧٧ صُحِّح خطأ مطبعي في رقم الآية من «النساء: ١١، ١١٢» إلى «النساء: ١١١، ١١٢» وفق المسودة الأولى للناشر والآية المقتبسة في الموضع نفسه. المحتوى العلمي لم يُعدَّل.</li>' +
     '<li><b>ما لا يسع المسلم جهله:</b> نص الكتاب الصادر عن اللجنة العلمية برئاسة الشؤون الدينية بالمسجد الحرام والمسجد النبوي، من موقع <a href="https://risala.prh.gov.sa/ar/content/251" target="_blank" rel="noopener">رسالة الحرمين</a> التابع لرئاسة الشؤون الدينية بالمسجد الحرام والمسجد النبوي، وهو منشور هناك للقراءة والتحميل مجانًا، وينشره كذلك <a href="https://islamhouse.com/ar/books/2842433" target="_blank" rel="noopener">IslamHouse.com</a>. النص معروض بدون تعديل، والهوامش كما في الأصل في آخر الكتاب، وعلامات التخريج المرقّمة داخل المتن بقيت كما هي.</li>' +
+    '<li><b>ملحق فضل الصدقات والأعمال الخيرية:</b> ملحق مستقل أُضيف بطلب من صاحب التطبيق، آياته من مشروع Tanzil وأحاديثه من بيانات التطبيق نفسها، وليس من نص أي كتاب ولا يُنسب لمؤلفيه.</li>' +
     '<li><b>صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، موطأ مالك، الأربعون النووية، الأربعون القدسية:</b> نصوص عربية من مشروع <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a> (رخصة Unlicense، ملك عام)، بدون تعديل على النص. أسماء الكتب بالعربية من مشروع HadithsJSONFormat (رخصة MIT) المأخوذ من sunnah.com. أرقام الأحاديث بترقيم المصدر (ترقيم فؤاد عبد الباقي لمسلم، وقد تظهر أرقام فرعية مثل ٨٫٠١ كما في المصدر).</li>' +
     '<li><b>رياض الصالحين:</b> من مشروع <a href="https://github.com/CheeseWithSauce/HadithsJSONFormat" target="_blank" rel="noopener">HadithsJSONFormat</a> (رخصة MIT)، المأخوذ من sunnah.com، بدون تعديل. أرقام الأحاديث بترقيم المصدر.</li>' +
     '<li><b>التفسير الميسر وتفسير السعدي:</b> من <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">tafsir_api</a> (رخصة الكود MIT)، والنصوص من منصة <a href="https://qul.tarteel.ai" target="_blank" rel="noopener">Tarteel QUL</a>. الكتابان من التراث المنشور، ولم نجد رخصة صريحة لنص المنصة، والنص يُعرض بدون تعديل.</li>' +
