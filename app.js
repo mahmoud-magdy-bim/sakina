@@ -58,7 +58,7 @@ function hijri(d, full) { try { var x = new Date(d.getTime() + hadj() * 864e5); 
 function greg(d) { try { return d.toLocaleDateString('ar-EG-u-ca-gregory', dopt({ day: 'numeric', month: 'long', year: 'numeric' })); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
-var VERSION = '15 (1 ديسمبر 2026)';
+var VERSION = '16 (1 ديسمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
@@ -426,6 +426,56 @@ function loadGz(name) {
   return fetch(name + '.json.gz').then(function (r) { if (!r.ok) throw new Error('http'); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json(); }).then(function (j) { mem[name] = j; return j; });
 }
 function bFail(e) { view.innerHTML = '<div class="card center">' + (e && e.message === 'nogz' ? 'متصفحك لا يدعم فتح هذا الكتاب. حدّث المتصفح.' : 'تعذّر تحميل الكتاب. اتصل بالإنترنت مرة واحدة ليُحفظ بعدها للاستخدام بدون إنترنت.') + '</div><div class="btns"><button class="btn alt" id="bk">‹ الكتب</button></div>'; $('#bk').onclick = function () { go('books'); }; }
+/* ---------- كتاب: ما لا يسع المسلم جهله ---------- */
+function mlIdx(D) {
+  var idx = [];
+  D.ch.forEach(function (c, ci) { c.s.forEach(function (s, si) { idx.push({ c: ci, s: si }); }); });
+  return idx;
+}
+function mlList() {
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  load('malayas').then(function (D) {
+    var h = '<div class="rd-head"><button class="btn alt" id="bk">‹ الكتب</button><b>ما لا يسع المسلم جهله</b></div>' +
+      '<div class="card"><p style="margin:0 0 6px">' + esc(D.a) + '</p><p class="muted" style="margin:0">الناشر: موقع رسالة الحرمين (risala.prh.gov.sa). النص كما في الأصل دون تعديل، والهوامش في آخر الكتاب.</p></div>';
+    D.ch.forEach(function (c, ci) {
+      h += '<p class="muted center">' + esc(c.t) + '</p><div class="card" style="padding:2px 10px">' +
+        c.s.map(function (s, si) { return '<button class="sl" data-c="' + ci + '" data-s="' + si + '"><span>' + esc(s.t || c.t) + '</span><small>' + n2a(s.p.length) + '</small></button>'; }).join('') + '</div>';
+    });
+    view.innerHTML = h;
+    $('#bk').onclick = function () { go('books'); };
+    view.querySelectorAll('[data-c]').forEach(function (b) { b.onclick = function () { go('books', 'm:' + b.dataset.c + ':' + b.dataset.s); }; });
+  }).catch(bFail);
+}
+function mlRead(ci, si) {
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  load('malayas').then(function (D) {
+    var c = D.ch[ci]; if (!c) { go('books', 'm'); return; }
+    var s = c.s[si] || c.s[0];
+    var idx = mlIdx(D), pos = 0, i;
+    for (i = 0; i < idx.length; i++) { if (idx[i].c === ci && idx[i].s === si) { pos = i; break; } }
+    var pv = pos > 0 ? idx[pos - 1] : null, nx = pos < idx.length - 1 ? idx[pos + 1] : null;
+    var shown = 0, all = s.p;
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الفهرس</button><b>' + esc(c.t) + '</b></div>' +
+      (s.t && s.t !== c.t ? '<div class="sname" style="font-size:21px;line-height:1.6">' + esc(s.t) + '</div>' : '') +
+      '<div id="ml"></div>' +
+      '<div class="pnav">' + (pv ? '<button class="btn alt" id="pv">‹ السابق</button>' : '<span></span>') + (nx ? '<button class="btn" id="nx">التالي ›</button>' : '<span></span>') + '</div>';
+    $('#bk').onclick = function () { go('books', 'm'); };
+    if (pv) $('#pv').onclick = function () { go('books', 'm:' + pv.c + ':' + pv.s); };
+    if (nx) $('#nx').onclick = function () { go('books', 'm:' + nx.c + ':' + nx.s); };
+    function more() {
+      var part = all.slice(shown, shown + 50); shown += part.length;
+      var box = $('#ml');
+      box.querySelectorAll('#mm').forEach(function (e) { e.remove(); });
+      box.insertAdjacentHTML('beforeend', part.map(function (p) {
+        return p[1] ? '<div class="hd"><div class="ayt">' + esc(p[0]) + '</div></div>' : '<div class="hd"><div class="ht">' + esc(p[0]) + '</div></div>';
+      }).join(''));
+      if (shown < all.length) { box.insertAdjacentHTML('beforeend', '<button class="btn alt" id="mm" style="width:100%">عرض المزيد (' + n2a(all.length - shown) + ')</button>'); $('#mm').onclick = more; }
+    }
+    more();
+    window.scrollTo(0, 0);
+  }).catch(bFail);
+}
+
 function vBooks() {
   var a = arg ? String(arg).split(':') : [];
   if (a[0] === 'h' && a[2] !== undefined && a[2] !== '') return hBook(a[1], +a[2], +a[3] || 0);
@@ -433,10 +483,13 @@ function vBooks() {
   if (a[0] === 't' && a[2]) return tSurah(a[1], +a[2]);
   if (a[0] === 'd' && a[1]) return dItem(+a[1]);
   if (a[0] === 'd') return dList();
+  if (a[0] === 'm' && a[1] !== undefined && a[2] !== undefined) return mlRead(+a[1], +a[2]);
+  if (a[0] === 'm') return mlList();
   if (a[0] === 't') return tList(a[1]);
   view.innerHTML = '<p class="muted center">كتب الحديث</p><div class="card" style="padding:2px 10px">' + HCOL.map(function (c) { return '<button class="sl bk" data-g="h:' + c[0] + '"><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span><small>' + c[3] + '</small></button>'; }).join('') + '</div>' +
     '<p class="muted center">التفسير</p><div class="card" style="padding:2px 10px">' + TAF.map(function (c) { return '<button class="sl bk" data-g="t:' + c[0] + '"><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span><small>' + c[3] + '</small></button>'; }).join('') + '</div>' +
     '<p class="muted center">الرد على الشبهات</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="d"><span><b>الرد على الشبهات</b><small>قاموس الأسئلة الشائعة حول الإسلام، ٢٢٢ سؤالًا وجوابًا (مركز رواد الترجمة، IslamHouse)</small></span><small>٠٫٣ ميجا</small></button></div>' +
+    '<p class="muted center">العقيدة وأحكام الإسلام</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="m"><span><b>ما لا يسع المسلم جهله</b><small>اللجنة العلمية برئاسة الشؤون الدينية بالمسجد الحرام والمسجد النبوي — العقيدة والعبادات والمعاملات</small></span><small>٠٫٠٤ ميجا</small></button></div>' +
     '<p class="muted center">حصن المسلم</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="az"><span><b>حصن المسلم</b><small>أذكار الصباح والمساء وبعد الصلاة والنوم، في تبويب الأذكار</small></span></button></div>' +
     '<p class="muted center">يُحمَّل كل كتاب عند أول فتح ثم يعمل بدون إنترنت.</p>';
   view.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { var g = b.dataset.g; if (g === 'az') go('azkar'); else go('books', g); }; });
@@ -553,6 +606,7 @@ function vAbout() {
     '<li><b>أذكار الصباح والمساء:</b> قاعدة بيانات <a href="https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB" target="_blank" rel="noopener">Morning and Evening Adhkar DB</a> (رخصة MIT) المبنية على «حصن المسلم»، ومع كل ذكر مصدره من كتب الحديث كما في القاعدة.</li>' +
     '<li><b>أذكار بعد الصلاة وأذكار النوم:</b> مشروع <a href="https://github.com/asellam/HisnElMuslim" target="_blank" rel="noopener">HisnElMuslim</a> (رخصة MIT)، نص كتاب «حصن المسلم» بمصادر الأحاديث كما هي في المشروع.</li>' +
     '<li><b>الرد على الشبهات:</b> نص «قاموس الأسئلة الشائعة حول الإسلام» (مركز رواد الترجمة، جمعية الدعوة والإرشاد بالربوة، المسودة الثانية 1442هـ) من موقع <a href="https://islamhouse.com/ar/books/2829544" target="_blank" rel="noopener">IslamHouse.com</a>، الذي يذكر أن محتواه يمكن نشره دون تغيير في المحتوى العلمي مع نسبته لمصدره. النص معروض كاملًا كما في الأصل: الآيات القرآنية (وكانت مشفّرة بخطوط خاصة في الملف) كُتبت بنص قرآني قياسي مطابق لنص المصحف المطبوع (مصدر النص: Tanzil.net)، وأرقام الآيات وأسماء السور كما في الأصل، والألفاظ الشرفية (مثل ﷺ ورضي الله عنه وسبحانه وتعالى) كُتبت نصًّا كما دلّت عليها رموز الملف، والأسئلة الخمسة المدموجة فُصلت إلى ٢٢٢ سؤالًا كما في ترتيب الكتاب. تصحيح واحد: في سؤال ١٧٧ صُحِّح خطأ مطبعي في رقم الآية من «النساء: ١١، ١١٢» إلى «النساء: ١١١، ١١٢» وفق المسودة الأولى للناشر والآية المقتبسة في الموضع نفسه. المحتوى العلمي لم يُعدَّل.</li>' +
+    '<li><b>ما لا يسع المسلم جهله:</b> نص الكتاب الصادر عن اللجنة العلمية برئاسة الشؤون الدينية بالمسجد الحرام والمسجد النبوي، من موقع <a href="https://risala.prh.gov.sa/ar/content/251" target="_blank" rel="noopener">رسالة الحرمين</a> التابع لرئاسة الشؤون الدينية بالمسجد الحرام والمسجد النبوي، وهو منشور هناك للقراءة والتحميل مجانًا، وينشره كذلك <a href="https://islamhouse.com/ar/books/2842433" target="_blank" rel="noopener">IslamHouse.com</a>. النص معروض بدون تعديل، والهوامش كما في الأصل في آخر الكتاب، وعلامات التخريج المرقّمة داخل المتن بقيت كما هي.</li>' +
     '<li><b>صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، موطأ مالك، الأربعون النووية، الأربعون القدسية:</b> نصوص عربية من مشروع <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a> (رخصة Unlicense، ملك عام)، بدون تعديل على النص. أسماء الكتب بالعربية من مشروع HadithsJSONFormat (رخصة MIT) المأخوذ من sunnah.com. أرقام الأحاديث بترقيم المصدر (ترقيم فؤاد عبد الباقي لمسلم، وقد تظهر أرقام فرعية مثل ٨٫٠١ كما في المصدر).</li>' +
     '<li><b>رياض الصالحين:</b> من مشروع <a href="https://github.com/CheeseWithSauce/HadithsJSONFormat" target="_blank" rel="noopener">HadithsJSONFormat</a> (رخصة MIT)، المأخوذ من sunnah.com، بدون تعديل. أرقام الأحاديث بترقيم المصدر.</li>' +
     '<li><b>التفسير الميسر وتفسير السعدي:</b> من <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">tafsir_api</a> (رخصة الكود MIT)، والنصوص من منصة <a href="https://qul.tarteel.ai" target="_blank" rel="noopener">Tarteel QUL</a>. الكتابان من التراث المنشور، ولم نجد رخصة صريحة لنص المنصة، والنص يُعرض بدون تعديل.</li>' +
@@ -618,11 +672,11 @@ function hHajjDays() {
     '<div class="hd"><div class="hn">الإفراد</div><div class="ht">إحرام بالحج وحده.</div></div>' +
     '<p class="muted">الأنساك الثلاثة جائزة، والأفضل التمتع لمن لم يسق الهدي.</p></div>' +
     '<div class="card"><h2>أيام الحج</h2><ol class="steps">' +
-    '<li><b>٨ ذو الحجة (التروية):</b> المتمتع يُحرم بالحج من مكانه بمكة ويُلبّي، ثم يتوجه إلى منى فيصلي بها الظهر ويبيت ليلته. والمبيت بمنى سنة، فلو ذهب إلى عرفة مباشرة فحجه صحيح.</li>' +
-    '<li><b>٩ (عرفة):</b> الوقوف بعرفة هو الركن الأعظم، قال ﷺ: «الْحَجُّ عَرَفَةُ». ووقته من طلوع فجر التاسع إلى طلوع فجر يوم النحر، وأقله لحظة، والأكمل الجمع بين النهار والليل. وتُصلى الظهر والعصر قصرًا وجمع تقديم، ويُكثر من الدعاء.</li>' +
+    '<li><b>يوم ٨ ذو الحجة (التروية):</b> المتمتع يُحرم بالحج من مكانه بمكة ويُلبّي، ثم يتوجه إلى منى فيصلي بها الظهر ويبيت ليلته. والمبيت بمنى سنة، فلو ذهب إلى عرفة مباشرة فحجه صحيح.</li>' +
+    '<li><b>يوم ٩ (عرفة):</b> الوقوف بعرفة هو الركن الأعظم، قال ﷺ: «الْحَجُّ عَرَفَةُ». ووقته من طلوع فجر التاسع إلى طلوع فجر يوم النحر، وأقله لحظة، والأكمل الجمع بين النهار والليل. وتُصلى الظهر والعصر قصرًا وجمع تقديم، ويُكثر من الدعاء.</li>' +
     '<li><b>ليلة ١٠ (مزدلفة):</b> بعد غروب الشمس تفيض إلى مزدلفة، فتصلي المغرب والعشاء جمع تأخير، وتبيت وتصلي الفجر، وتجمع حصى الجمرات.</li>' +
-    '<li><b>١٠ (يوم النحر):</b> رمي جمرة العقبة بسبع حصيات تكبيرًا مع كل حصاة، ثم الهدي للمتمتع، ثم الحلق أو التقصير (التحلل الأول: يحل الطيب ولبس المخيط)، ثم طواف الإفاضة والسعي (التحلل الأكبر).</li>' +
-    '<li><b>١١ و١٢ و١٣ (التشريق):</b> المبيت بمنى، ورمي الجمرات الثلاث كل يوم: الصغرى ثم الوسطى ثم العقبة، كل جمرة بسبع حصيات. ومن تعجّل خرج بعد رمي اليوم الثاني عشر قبل الغروب.</li>' +
+    '<li><b>يوم ١٠ (النحر):</b> رمي جمرة العقبة بسبع حصيات تكبيرًا مع كل حصاة، ثم الهدي للمتمتع، ثم الحلق أو التقصير (التحلل الأول: يحل الطيب ولبس المخيط)، ثم طواف الإفاضة والسعي (التحلل الأكبر).</li>' +
+    '<li><b>أيام ١١ و١٢ و١٣ (التشريق):</b> المبيت بمنى، ورمي الجمرات الثلاث كل يوم: الصغرى ثم الوسطى ثم العقبة، كل جمرة بسبع حصيات. ومن تعجّل خرج بعد رمي اليوم الثاني عشر قبل الغروب.</li>' +
     '<li><b>طواف الوداع:</b> آخر عهدك بالبيت قبل السفر، وهو سنة عند جمهور أهل العلم.</li></ol></div>' +
     '<div class="card"><h2>لو قدّمت أو أخّرت</h2><p>لو قدّم الحاج أو أخّر بين أعمال يوم النحر (الرمي والهدي والحلق والطواف) فحجه صحيح؛ فقد سأل النبي ﷺ رجالٌ في حجة الوداع عن التقديم والتأخير فقال: «افْعَلْ وَلَا حَرَجَ».</p>' +
     '<p class="src">المصدر: «دليل أداء مناسك الحج والعمرة» لوزارة الأوقاف المصرية، ومناسك الشيخ ابن باز.</p></div>';
