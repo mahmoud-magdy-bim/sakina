@@ -20,7 +20,7 @@ function load(name) {
 }
 
 var timers = [];
-function clearTimers() { timers.forEach(clearInterval); timers = []; removeCompass(); }
+function clearTimers() { timers.forEach(clearInterval); timers = []; removeCompass(); if (RCL.on || RCL.want || RCL.r) rclStop(true); }
 
 /* ---------- prayer settings ---------- */
 var CITIES = [
@@ -58,14 +58,21 @@ function hijri(d, full) { try { var x = new Date(d.getTime() + hadj() * 864e5); 
 function greg(d) { try { return d.toLocaleDateString('ar-EG-u-ca-gregory', dopt({ day: 'numeric', month: 'long', year: 'numeric' })); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
-var VERSION = '13 (1 ديسمبر 2026)';
+var VERSION = '14 (1 ديسمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
   document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === (tab === 'about' ? '' : tab)); });
-  var titles = { home: 'سكينة', azkar: 'الأذكار', tasbih: 'السبحة', prayer: 'المواقيت والقبلة', quran: 'القرآن الكريم', books: 'الكتب الإسلامية', about: 'عن التطبيق' };
+  var titles = { home: 'سكينة', azkar: 'الأذكار', tasbih: 'السبحة', prayer: 'المواقيت والقبلة', quran: 'القرآن الكريم', rec: 'تسميع القرآن', books: 'الكتب الإسلامية', about: 'عن التطبيق' };
   $('#title').textContent = titles[tab];
-  ({ home: vHome, azkar: vAzkar, tasbih: vTasbih, prayer: vPrayer, quran: vQuran, books: vBooks, about: vAbout })[tab]();
+  ({ home: vHome, azkar: vAzkar, tasbih: vTasbih, prayer: vPrayer, quran: vQuran, rec: vRec, books: vBooks, about: vAbout })[tab]();
+}
+
+function isIOS() { var ua = navigator.userAgent || ''; return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function isStandalone() { try { return navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches); } catch (e) { return false; } }
+function iosHint() {
+  if (!isIOS() || isStandalone() || store.get('ihint', 0)) return '';
+  return '<div class="card inst"><b>ثبّت سكينة على الآيفون</b><p class="muted" style="margin:6px 0 8px">افتح الموقع في سفاري، اضغط زر المشاركة (مربع بسهم لفوق) ثم «إضافة إلى الشاشة الرئيسية». هتظهر أيقونة سكينة مع باقي التطبيقات.</p><button class="btn alt" id="ihok" style="padding:6px 14px">تمام، فهمت</button></div>';
 }
 
 function vHome() {
@@ -73,7 +80,8 @@ function vHome() {
   var greet = h >= 4 && h < 12 ? 'صباح الخير' : h < 17 ? 'نهارك سعيد' : h < 20 ? 'مساء الخير' : 'مساء النور';
   var period = h >= 4 && h < 15 ? 'morning' : 'evening';
   var last = store.get('last', null);
-  view.innerHTML =
+  var ih = iosHint();
+  view.innerHTML = ih +
     '<div class="card center" id="dcard"><div style="font:700 24px Amiri,serif;color:var(--pri2)">📅 ' + esc(hijri(now, true)) + '</div><div class="muted" style="margin-top:4px">' + esc(greg(now)) + '</div>' +
     '<div class="muted" style="margin-top:8px;font-size:12px">تعديل التاريخ الهجري حسب رؤية الهلال: <button class="btn alt" id="hm" style="padding:2px 10px">−</button> <b id="hv">' + (hadj() > 0 ? '+' : '') + n2a(hadj()) + '</b> <button class="btn alt" id="hp" style="padding:2px 10px">+</button></div></div>' +
     '<div class="card hero"><div class="sm">' + greet + ' | ' + esc(hijri(now)) + '</div>' +
@@ -83,10 +91,12 @@ function vHome() {
     '<button class="tile" data-go="tasbih"><span class="e">📿</span>السبحة<small>العدّاد: ' + n2a(store.get('total', 0)) + '</small></button>' +
     '<button class="tile" data-go="prayer"><span class="e">🧭</span>المواقيت والقبلة<small>' + esc(loc().name) + '</small></button>' +
     '<button class="tile" data-go="quran" ' + (last ? 'data-a="' + last.s + ':' + last.a + '"' : '') + '><span class="e">📖</span>القرآن الكريم<small>' + (last ? 'أكمل من آخر وقوف' : 'ابدأ القراءة') + '</small></button>' +
+    '<button class="tile" data-go="rec"><span class="e">🎙️</span>تسميع القرآن<small>اسمع تلاوتك وراجعها</small></button>' +
     '<button class="tile" data-go="books"><span class="e">📚</span>الكتب الإسلامية<small>البخاري ومسلم والتفسير</small></button>' +
     '<button class="tile" data-go="quran" data-a="bm"><span class="e">🔖</span>علامات الوقوف<small>' + (bmAll().length ? n2a(bmAll().length) + ' علامة' : 'لا توجد بعد') + '</small></button>' +
     '</div><p class="muted center" style="margin-top:18px">﴿أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ﴾ [الرعد: ٢٨]</p>';
   view.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { go(b.dataset.go, b.dataset.a); }; });
+  var ihb = $('#ihok'); if (ihb) ihb.onclick = function () { store.set('ihint', 1); go('home'); };
   function tick() { var n = nextPrayer(); $('#hn').textContent = PN[n.k]; $('#hc').textContent = cd(n.at - new Date()); $('#ht').textContent = fmt(n.at); }
   function adj(v) { return function () { var n = Math.max(-1, Math.min(1, hadj() + v)); store.set('hadj', n); go('home'); }; }
   $('#hm').onclick = adj(-1); $('#hp').onclick = adj(1);
@@ -533,6 +543,10 @@ function tSurah(id, sn) {
 function vAbout() {
   view.innerHTML = '<div class="card"><h2>سكينة</h2><p>تطبيق مجاني بدون إعلانات ولا حسابات. يعمل بدون إنترنت بعد أول فتح، ويمكن تثبيته على شاشة الهاتف.</p>' +
     '<p>بياناتك (العدّادات وموضع القراءة والموقع) تبقى على جهازك فقط.</p><p class="muted">رقم الإصدار: ' + VERSION + '</p></div>' +
+    '<div class="card"><h2>تثبيت التطبيق على الهاتف</h2>' +
+    '<p><b>الآيفون (سفاري):</b> افتح الرابط في سفاري، اضغط زر المشاركة (مربع بسهم لفوق)، ثم «إضافة إلى الشاشة الرئيسية». لو ظهر مفتاح «Open as Web App» سيبه مفتوح. هتظهر أيقونة سكينة مع باقي التطبيقات وتفتح على طول بدون شريط العنوان.</p>' +
+    '<p><b>الأندرويد (كروم):</b> من قائمة ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</p>' +
+    '<p class="muted">مجاني بدون حساب، ويعمل بدون إنترنت بعد أول فتح.</p></div>' +
     '<div class="card"><h2>المصادر والتراخيص</h2><ul style="padding-inline-start:18px">' +
     '<li><b>القرآن الكريم:</b> النص العثماني من مشروع <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> (رخصة CC BY 3.0، النص بدون تعديل)، عبر واجهة <a href="https://alquran.cloud" target="_blank" rel="noopener">Al Quran Cloud</a>. حُذفت البسملة من بداية متن السور وعُرضت كعنوان مستقل، وهو ما يتبع المصحف.</li>' +
     '<li><b>أذكار الصباح والمساء:</b> قاعدة بيانات <a href="https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB" target="_blank" rel="noopener">Morning and Evening Adhkar DB</a> (رخصة MIT) المبنية على «حصن المسلم»، ومع كل ذكر مصدره من كتب الحديث كما في القاعدة.</li>' +
@@ -546,6 +560,144 @@ function vAbout() {
     '<li><b>مواقيت الصلاة:</b> مكتبة <a href="https://github.com/batoulapps/adhan-js" target="_blank" rel="noopener">Adhan</a> (رخصة MIT).</li>' +
     '<li><b>الخط:</b> Amiri و Amiri Quran (رخصة SIL OFL).</li></ul>' +
     '<p class="muted">يُرجى الرجوع إلى أهل العلم في الأحكام. المواقيت والقبلة حسابات تقريبية.</p></div>';
+}
+
+/* ---------- تسميع القرآن (مراجعة تقريبية بالصوت) ---------- */
+var RCL = { s: 1, a: 1, on: false, want: false, fin: '', itr: '', exp: [], raw: [], restarts: 0, r: null };
+function rclSR() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
+function rclSave() { store.set('rcl', { s: RCL.s, a: RCL.a }); }
+function normW(t) {
+  return String(t).replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[ٱأإآٲٳ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/[^\u0621-\u064A\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function lev(a, b) {
+  var m = a.length, n = b.length, i, j, prev = [], cur;
+  if (Math.abs(m - n) > 2) return 9;
+  for (j = 0; j <= n; j++) prev[j] = j;
+  for (i = 1; i <= m; i++) {
+    cur = [i];
+    for (j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+function wSame(a, b) { if (a === b) return true; if (a.length < 3 || b.length < 3) return false; return lev(a, b) <= ((a.length >= 6 && b.length >= 6) ? 2 : 1); }
+function rclAlign(exp, heard) {
+  var n = exp.length, m = heard.length, i, j, dp = [], hit = [], sc;
+  for (i = 0; i <= n; i++) { dp[i] = []; for (j = 0; j <= m; j++) dp[i][j] = 0; }
+  for (i = 1; i <= n; i++) for (j = 1; j <= m; j++) {
+    sc = wSame(exp[i - 1], heard[j - 1]) ? 1 : 0;
+    dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1] + sc);
+  }
+  i = n; j = m;
+  while (i > 0 && j > 0) {
+    if (wSame(exp[i - 1], heard[j - 1]) && dp[i][j] === dp[i - 1][j - 1] + 1) { hit[i - 1] = true; i--; j--; }
+    else if (dp[i - 1][j] >= dp[i][j - 1]) i--; else j--;
+  }
+  return hit;
+}
+function rclText() { return (RCL.fin + ' ' + RCL.itr).replace(/\s+/g, ' ').trim(); }
+function rclPaint() {
+  var t = rclText(), ht = $('#rht');
+  if (ht) { ht.hidden = !t; ht.textContent = t ? 'سمعت: ' + t : ''; }
+  var box = $('#ray'); if (!box) return;
+  var hit = rclAlign(RCL.exp, normW(t).split(' ').filter(Boolean));
+  box.querySelectorAll('.rw').forEach(function (w) { w.classList.toggle('ok', !!hit[+w.dataset.i]); w.classList.remove('miss'); });
+  var st = $('#rst');
+  if (st && RCL.on) st.textContent = 'جارٍ الاستماع... اتلُ الآية، ولما تخلص اضغط «إيقاف».';
+}
+function rclCheck() {
+  var t = rclText(), st = $('#rst'), box = $('#ray');
+  if (!box) return;
+  if (!t) { if (st) st.textContent = 'ما سمعتش حاجة. جرّب تاني واتكلم بصوت أوضح.'; return; }
+  var hit = rclAlign(RCL.exp, normW(t).split(' ').filter(Boolean)), ok = 0, miss = [];
+  box.querySelectorAll('.rw').forEach(function (w) {
+    var i = +w.dataset.i, h = !!hit[i];
+    w.classList.toggle('ok', h); w.classList.toggle('miss', !h);
+    if (h) ok++; else miss.push(RCL.raw[i]);
+  });
+  if (st) st.textContent = 'سمعت ' + n2a(ok) + ' من ' + n2a(RCL.exp.length) + ' كلمة.' + (miss.length ? ' الكلمات اللي بالأحمر ما اتعرفش عليها: ' + miss.join('، ') + '. راجعها، ولو متأكد إن تلاوتك صح فده غالبًا خطأ في التعرف على الصوت.' : ' ما شاء الله، الآية كاملة.');
+}
+function rclUI() {
+  var b = $('#rmic'); if (!b) return;
+  b.textContent = RCL.on ? '⏹ إيقاف' : '🎙 ابدأ التسميع';
+  b.classList.toggle('alt', RCL.on);
+}
+function rclStop(silent) {
+  RCL.want = false;
+  if (RCL.r) { try { RCL.r.onend = null; RCL.r.stop(); } catch (e) {} RCL.r = null; }
+  RCL.on = false;
+  if (!silent) { rclUI(); rclCheck(); }
+}
+function rclListen() {
+  var SR = rclSR(); if (!SR) return;
+  var r = new SR();
+  r.lang = 'ar-SA'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onstart = function () { RCL.on = true; rclUI(); rclPaint(); };
+  r.onresult = function (e) {
+    var f = '', it = '';
+    for (var i = e.resultIndex; i < e.results.length; i++) { var x = e.results[i]; if (x.isFinal) f += x[0].transcript + ' '; else it += x[0].transcript + ' '; }
+    if (f) RCL.fin += f;
+    RCL.itr = it;
+    rclPaint();
+  };
+  r.onerror = function (e) {
+    var c = e && e.error;
+    if (c === 'not-allowed' || c === 'service-not-allowed') { RCL.want = false; toast('لم يُسمح باستخدام الميكروفون'); }
+    else if (c === 'audio-capture') { RCL.want = false; toast('تعذّر الوصول للميكروفون'); }
+  };
+  r.onend = function () {
+    RCL.on = false;
+    if (RCL.want && RCL.restarts < 40) { RCL.restarts++; setTimeout(function () { if (RCL.want) { try { rclListen(); } catch (e) {} } }, 250); }
+    else { RCL.want = false; rclUI(); rclCheck(); }
+  };
+  RCL.r = r;
+  try { r.start(); } catch (e) { RCL.on = false; RCL.want = false; toast('تعذّر تشغيل الاستماع'); rclUI(); }
+}
+function rclStart() {
+  if (!rclSR()) { toast('الاستماع للتلاوة غير مدعوم في هذا المتصفح'); return; }
+  if (RCL.on) { rclStop(); return; }
+  RCL.fin = ''; RCL.itr = ''; RCL.restarts = 0; RCL.want = true;
+  var st = $('#rst'); if (st) st.textContent = 'جارٍ الاستماع...';
+  var ht = $('#rht'); if (ht) { ht.hidden = true; ht.textContent = ''; }
+  var box = $('#ray'); if (box) box.querySelectorAll('.rw').forEach(function (w) { w.classList.remove('ok', 'miss'); });
+  buzz(20);
+  rclListen();
+}
+var RCLA = null;
+function rclPlay() {
+  if (RCLA) { try { RCLA.pause(); } catch (e) {} }
+  RCLA = new Audio(AUDB + 'Minshawy_Murattal_128kbps/' + z3(RCL.s) + z3(RCL.a) + '.mp3');
+  RCLA.play().catch(function () { toast('تعذّر تشغيل الصوت، تأكد من الإنترنت'); });
+}
+function vRec() {
+  var mm = arg ? String(arg).match(/^(\d+):(\d+)$/) : null;
+  if (mm) { RCL.s = +mm[1]; RCL.a = +mm[2]; }
+  else { var p = store.get('rcl', null); if (p && p.s >= 1) { RCL.s = p.s; RCL.a = p.a || 1; } }
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  load('quran').then(function (Q) {
+    var s = Q[RCL.s - 1] || Q[0];
+    RCL.s = s.n;
+    if (!(RCL.a >= 1 && RCL.a <= s.v.length)) RCL.a = 1;
+    rclSave();
+    RCL.raw = s.v[RCL.a - 1].split(/\s+/);
+    RCL.exp = normW(s.v[RCL.a - 1]).split(' ').filter(Boolean);
+    view.innerHTML =
+      '<div class="card"><select id="rs">' + Q.map(function (x) { return '<option value="' + x.n + '"' + (x.n === RCL.s ? ' selected' : '') + '>سورة ' + esc(x.a) + '</option>'; }).join('') + '</select>' +
+      '<div class="pnav" style="margin:10px 0 0"><button class="btn alt" id="rpv"' + (RCL.a <= 1 ? ' disabled' : '') + '>‹ السابقة</button><span class="pn">الآية ' + n2a(RCL.a) + ' من ' + n2a(s.v.length) + '</span><button class="btn alt" id="rnx"' + (RCL.a >= s.v.length ? ' disabled' : '') + '>التالية ›</button></div></div>' +
+      '<div class="card"><div class="rec-ay" id="ray">' + RCL.raw.map(function (w, i) { return '<span class="rw" data-i="' + i + '">' + esc(w) + '</span>'; }).join(' ') + '</div></div>' +
+      '<div class="card"><div class="btns" style="margin:0"><button class="btn" id="rmic">🎙 ابدأ التسميع</button><button class="btn alt" id="rply">🔊 اسمع الآية</button></div>' +
+      '<p class="muted" id="rst" style="margin:8px 0 0">اضغط «ابدأ التسميع» واتلُ الآية بصوت واضح، ولما تخلص اضغط «إيقاف».</p>' +
+      '<p class="rec-heard" id="rht" hidden></p></div>' +
+      '<div class="card"><p class="muted" style="margin:0">المراجعة تقريبية: التطبيق يسمع تلاوتك ويقارنها بنص الآية. الكلمة اللي بالأحمر معناها إن التطبيق ما اتعرفش عليها، والسبب ممكن يكون خطأ في التلاوة أو خطأ في التعرف على الصوت نفسه. التطبيق ما بيحكمش على التجويد، وما يغنيش عن التصحيح مع شيخ. والاستماع محتاج إنترنت.</p></div>';
+    $('#rs').onchange = function () { go('rec', this.value + ':1'); };
+    $('#rpv').onclick = function () { go('rec', RCL.s + ':' + (RCL.a - 1)); };
+    $('#rnx').onclick = function () { go('rec', RCL.s + ':' + (RCL.a + 1)); };
+    $('#rply').onclick = rclPlay;
+    $('#rmic').onclick = rclStart;
+    if (!rclSR()) { var b = $('#rmic'); if (b) { b.disabled = true; b.textContent = '🎙 غير مدعوم'; } var st0 = $('#rst'); if (st0) st0.textContent = 'المتصفح ده ما بيدعمش الاستماع. تقدر تسمع الآية وتتلوها بنفسك.'; }
+  }).catch(function () { view.innerHTML = '<div class="card center">تعذّر تحميل نص القرآن. اتصل بالإنترنت مرة واحدة ثم يعمل بعدها.</div>'; });
 }
 
 $('#tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) go(b.dataset.tab); };
