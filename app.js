@@ -52,10 +52,13 @@ function nextPrayer() {
   return { k: 'fajr', at: tm.fajr };
 }
 function cd(ms) { var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return [h, m, x].map(function (v) { return n2a(String(v).padStart(2, '0')); }).join(':'); }
-function hijri(d) { try { return d.toLocaleDateString('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
+function hadj() { return store.get('hadj', 0); }
+function dopt(o) { var l = loc(); if (!l.geo) o.timeZone = l.tz; return o; }
+function hijri(d, full) { try { var x = new Date(d.getTime() + hadj() * 864e5); return x.toLocaleDateString('ar-EG-u-ca-islamic-umalqura', dopt(full ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long', year: 'numeric' })); } catch (e) { return ''; } }
+function greg(d) { try { return d.toLocaleDateString('ar-EG-u-ca-gregory', dopt({ day: 'numeric', month: 'long', year: 'numeric' })); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
-var VERSION = '12 (1 ديسمبر 2026)';
+var VERSION = '13 (1 ديسمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
@@ -71,6 +74,8 @@ function vHome() {
   var period = h >= 4 && h < 15 ? 'morning' : 'evening';
   var last = store.get('last', null);
   view.innerHTML =
+    '<div class="card center" id="dcard"><div style="font:700 24px Amiri,serif;color:var(--pri2)">📅 ' + esc(hijri(now, true)) + '</div><div class="muted" style="margin-top:4px">' + esc(greg(now)) + '</div>' +
+    '<div class="muted" style="margin-top:8px;font-size:12px">تعديل التاريخ الهجري حسب رؤية الهلال: <button class="btn alt" id="hm" style="padding:2px 10px">−</button> <b id="hv">' + (hadj() > 0 ? '+' : '') + n2a(hadj()) + '</b> <button class="btn alt" id="hp" style="padding:2px 10px">+</button></div></div>' +
     '<div class="card hero"><div class="sm">' + greet + ' | ' + esc(hijri(now)) + '</div>' +
     '<div class="sm" style="margin-top:8px">الصلاة القادمة</div><div class="big" id="hn"></div><div class="cd" id="hc"></div><div class="sm" id="ht"></div></div>' +
     '<div class="grid">' +
@@ -83,6 +88,8 @@ function vHome() {
     '</div><p class="muted center" style="margin-top:18px">﴿أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ﴾ [الرعد: ٢٨]</p>';
   view.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { go(b.dataset.go, b.dataset.a); }; });
   function tick() { var n = nextPrayer(); $('#hn').textContent = PN[n.k]; $('#hc').textContent = cd(n.at - new Date()); $('#ht').textContent = fmt(n.at); }
+  function adj(v) { return function () { var n = Math.max(-1, Math.min(1, hadj() + v)); store.set('hadj', n); go('home'); }; }
+  $('#hm').onclick = adj(-1); $('#hp').onclick = adj(1);
   tick(); timers.push(setInterval(tick, 1000));
 }
 
