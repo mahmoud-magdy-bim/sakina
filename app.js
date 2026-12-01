@@ -582,7 +582,7 @@ function lev(a, b) {
   }
   return prev[n];
 }
-function wSame(a, b) { if (a === b) return true; if (a.length < 3 || b.length < 3) return false; return lev(a, b) <= ((a.length >= 6 && b.length >= 6) ? 2 : 1); }
+function wSame(a, b) { if (a === b) return true; if (a.length < 4 || b.length < 4 || a.charAt(0) !== b.charAt(0)) return false; return lev(a, b) <= 1; }
 function rclAlign(exp, heard) {
   var n = exp.length, m = heard.length, i, j, dp = [], hit = [], sc;
   for (i = 0; i <= n; i++) { dp[i] = []; for (j = 0; j <= m; j++) dp[i][j] = 0; }
