@@ -4,6 +4,7 @@
   "description": "أذكار الصباح والمساء، السبحة، مواقيت الصلاة والقبلة، والقرآن الكريم",
   "lang": "ar",
   "dir": "rtl",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
