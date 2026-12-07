@@ -736,8 +736,10 @@ function thTop(D) {
 function thSnip(n, ws) {
   var i, k;
   for (i = 0; i < n.p.length; i++) {
-    var t = norm(n.p[i]);
-    if (ws.every(function (w) { return t.indexOf(w) > -1; })) { k = Math.max(0, t.indexOf(ws[0]) - 40); return '…' + n.p[i].slice(k, k + 120); }
+    var raw = n.p[i];
+    if (raw.charAt(0) === '\u0002') continue;
+    var t = norm(raw);
+    if (ws.every(function (w) { return t.indexOf(w) > -1; })) { k = Math.max(0, t.indexOf(ws[0]) - 40); return '…' + raw.replace(/^~/, '').replace(/\n/g, ' ').slice(k, k + 120); }
   }
   return '';
 }
