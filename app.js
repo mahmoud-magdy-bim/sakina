@@ -1129,7 +1129,7 @@ function stList() {
   view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
   load('stories').then(function (S) {
     var cur = pos ? S.prophets.filter(function (p) { return p.id === pos.id; })[0] : null;
-    var h = '<div class="card"><p class="muted" style="margin:0">قصة كل نبي بصياغة مبسطة مبنية على القرآن، والآيات مكتوبة كما هي في المصحف. اضغط «اسمع الحلقة» في أي قصة لتسمعها.</p></div>';
+    var h = '<div class="card"><p class="muted" style="margin:0">قصص ' + n2a(S.prophets.length) + ' نبيًّا، كل قصة بصياغة مبسطة مبنية على القرآن، والآيات مكتوبة كما هي في المصحف. اضغط «اسمع الحلقة» في أي قصة لتسمعها.</p></div>';
     if (cur) {
       var e = cur.eps[Math.min(pos.ep, cur.eps.length) - 1];
       h += '<button class="card st-resume" data-go="' + cur.id + ':' + e.n + '"><span class="st-re">▶</span><span><b>أكمل من آخر وقفة</b><small>' + esc(cur.n) + ' · ' + esc(e.t) + '</small></span></button>';
@@ -1137,12 +1137,17 @@ function stList() {
     h += '<div class="card" style="padding:2px 10px">' + S.prophets.map(function (p) {
       return '<button class="sl st-item" data-go="' + p.id + '"><span><b>' + esc(p.n) + '</b> <small>' + esc(p.t) + '</small><small class="st-meta">' + esc(p.meta) + '</small></span><small>' + (p.eps.length > 1 ? n2a(p.eps.length) + ' حلقات' : 'حلقة') + '</small></button>';
     }).join('') + '</div>';
-    h += '<p class="muted center">قريبًا</p><div class="card st-soon" style="padding:2px 10px">' + S.soon.map(function (x) {
-      return '<div class="sl st-so"><span><b>' + esc(x.n) + '</b> <small>' + esc(x.d) + '</small></span><small>قريبًا</small></div>';
-    }).join('') + '</div>';
+    if (S.soon && S.soon.length) {
+      h += '<p class="muted center">قريبًا</p><div class="card st-soon" style="padding:2px 10px">' + S.soon.map(function (x) {
+        return '<div class="sl st-so"><span><b>' + esc(x.n) + '</b> <small>' + esc(x.d) + '</small></span><small>قريبًا</small></div>';
+      }).join('') + '</div>';
+    } else {
+      h += '<button class="card st-resume" id="stseerah"><span class="st-re">📖</span><span><b>سيرة النبي ﷺ</b><small>السيرة كاملة في تبويب الكتب</small></span></button>';
+    }
     h += '<div class="card"><p class="muted" style="margin:0">الصياغة من عمل التطبيق وليست نصًّا منقولًا من كتاب. الآيات من مشروع <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> كما هي في المصحف، والمعاني مستعان عليها بتفسيري الميسّر والسعدي الموجودين في التطبيق. القصص للعبرة والتذكير، وليست بديلًا عن كتب التفسير والسيرة وأهل العلم.</p></div>';
     view.innerHTML = h;
     view.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { go('stories', b.dataset.go); }; });
+    var sr = $('#stseerah'); if (sr) sr.onclick = function () { go('books'); };
   }).catch(function () {
     view.innerHTML = '<div class="card center">تعذّر تحميل القصص. اتصل بالإنترنت مرة واحدة ثم تعمل بعدها.</div>';
   });
