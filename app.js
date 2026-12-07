@@ -58,7 +58,7 @@ function hijri(d, full) { try { var x = new Date(d.getTime() + hadj() * 864e5); 
 function greg(d) { try { return d.toLocaleDateString('ar-EG-u-ca-gregory', dopt({ day: 'numeric', month: 'long', year: 'numeric' })); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
-var VERSION = '20 (1 ديسمبر 2026)';
+var VERSION = '21 (7 ديسمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
@@ -418,7 +418,7 @@ var HCOL = [
   ['nawawi', 'الأربعون النووية', 'الإمام النووي', '٤٢ حديثًا'],
   ['qudsi', 'الأربعون القدسية', 'الأحاديث القدسية الأربعون', '٤٠ حديثًا']
 ];
-var TAF = [['muyassar', 'التفسير الميسر', 'نخبة من أساتذة التفسير (مجمع الملك فهد)', '٠٫٦ ميجا'], ['saadi', 'تفسير السعدي', 'الشيخ عبد الرحمن بن ناصر السعدي', '٤٫٢ ميجا']];
+var TAF = [['muyassar', 'التفسير الميسر', 'نخبة من أساتذة التفسير (مجمع الملك فهد)', '٠٫٦ ميجا'], ['saadi', 'تفسير السعدي', 'الشيخ عبد الرحمن بن ناصر السعدي', '٤٫٢ ميجا'], ['tabari', 'جامع البيان (تفسير الطبري)', 'الإمام أبو جعفر محمد بن جرير الطبري', '٦٫٩ ميجا']];
 var mem = {};
 function loadGz(name) {
   if (mem[name]) return Promise.resolve(mem[name]);
@@ -560,6 +560,9 @@ function vBooks() {
   var a = arg ? String(arg).split(':') : [];
   if (a[0] === 'h' && a[2] !== undefined && a[2] !== '') return hBook(a[1], +a[2], +a[3] || 0);
   if (a[0] === 'h') return hColl(a[1]);
+  if (a[0] === 'th' && a[1] && a[2] !== undefined) return vTarikhSec(+a[1], +a[2]);
+  if (a[0] === 'th' && a[1]) return vTarikhVol(+a[1]);
+  if (a[0] === 'th') return vTarikh();
   if (a[0] === 't' && a[2]) return tSurah(a[1], +a[2]);
   if (a[0] === 'd' && a[1]) return dItem(+a[1]);
   if (a[0] === 'd') return dList();
@@ -572,6 +575,7 @@ function vBooks() {
   if (a[0] === 't') return tList(a[1]);
   view.innerHTML = '<p class="muted center">كتب الحديث</p><div class="card" style="padding:2px 10px">' + HCOL.map(function (c) { return '<button class="sl bk" data-g="h:' + c[0] + '"><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span><small>' + c[3] + '</small></button>'; }).join('') + '</div>' +
     '<p class="muted center">التفسير</p><div class="card" style="padding:2px 10px">' + TAF.map(function (c) { return '<button class="sl bk" data-g="t:' + c[0] + '"><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span><small>' + c[3] + '</small></button>'; }).join('') + '</div>' +
+    '<p class="muted center">التاريخ</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="th"><span><b>تاريخ الطبري</b><small>تاريخ الرسل والملوك — الإمام أبو جعفر محمد بن جرير الطبري — النص الكامل في عشرة أجزاء</small></span><small>٣٫٥ ميجا</small></button></div>' +
     '<p class="muted center">الرد على الشبهات</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="d"><span><b>الرد على الشبهات</b><small>قاموس الأسئلة الشائعة حول الإسلام، ٢٢٢ سؤالًا وجوابًا (مركز رواد الترجمة، IslamHouse)</small></span><small>٠٫٣ ميجا</small></button></div>' +
     '<p class="muted center">العقيدة وأحكام الإسلام</p><div class="card" style="padding:2px 10px">' +
     '<button class="sl bk" data-g="m"><span><b>ما لا يسع المسلم جهله</b><small>اللجنة العلمية برئاسة الشؤون الدينية بالمسجد الحرام والمسجد النبوي — النص الكامل داخل التطبيق</small></span><small>٠٫١٦ ميجا</small></button>' +
@@ -655,9 +659,17 @@ function dItem(n) {
   }).catch(bFail);
 }
 var TMAP = null;
-function tPart(id, sn) {
-  var p = TMAP ? Promise.resolve(TMAP) : fetch('tf-index.json').then(function (r) { return r.json(); }).then(function (j) { TMAP = j; return j; });
-  return p.then(function (m) { return loadGz('tf-' + id + '-' + m[id][sn - 1]); }).then(function (P) { return P[String(sn)]; });
+function tIndex() {
+  if (TMAP) return Promise.resolve(TMAP);
+  return fetch('tf-index.json').then(function (r) { return r.json(); }).then(function (j) { TMAP = j; return j; });
+}
+function tChunks(id, sn) {
+  return tIndex().then(function (m) {
+    var v = m[id];
+    if (!v) return [];
+    if (id === 'tabari') return v[sn] || [];
+    return v[sn - 1] ? [[v[sn - 1]]] : [];
+  });
 }
 function tList(id) {
   var m = TAF.filter(function (c) { return c[0] === id; })[0];
@@ -670,14 +682,151 @@ function tList(id) {
 function tSurah(id, sn) {
   view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
   var m = TAF.filter(function (c) { return c[0] === id; })[0];
-  Promise.all([load('quran'), tPart(id, sn)]).then(function (r) {
-    var Q = r[0], T = r[1], s = Q[sn - 1];
+  Promise.all([load('quran'), tChunks(id, sn)]).then(function (r) {
+    var Q = r[0], CH = r[1], s = Q[sn - 1], shown = 0;
+    if (!CH.length) { view.innerHTML = '<div class="card center">لا يوجد تفسير محفوظ لهذه السورة.</div>'; return; }
     view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ السور</button><b>' + m[1] + '</b></div><div class="sname">سورة ' + esc(s.a) + '</div>' +
-      T.map(function (e) { return '<div class="hd"><div class="hn">الآية ' + n2a(e[0]) + '</div>' + (id === 'muyassar' && s.v[e[0] - 1] ? '<div class="ayt">' + esc(s.v[e[0] - 1]) + '</div>' : '') + '<div class="ht">' + esc(e[1]) + '</div></div>'; }).join('') +
+      '<div id="tl"></div>' +
       '<div class="btns" style="justify-content:space-between">' + (sn < 114 ? '<button class="btn" id="nx">السورة التالية ›</button>' : '<span></span>') + (sn > 1 ? '<button class="btn alt" id="pv">‹ السابقة</button>' : '') + '</div>';
     $('#bk').onclick = function () { go('books', 't:' + id); };
     if ($('#nx')) $('#nx').onclick = function () { go('books', 't:' + id + ':' + (sn + 1)); };
     if ($('#pv')) $('#pv').onclick = function () { go('books', 't:' + id + ':' + (sn - 1)); };
+    function more() {
+      var c = CH[shown]; shown++;
+      loadGz('tf-' + id + '-' + c[0]).then(function (P) {
+        var E = id === 'tabari' ? P : P[String(sn)], box = $('#tl'), b = $('#tm');
+        if (b) b.remove();
+        box.insertAdjacentHTML('beforeend', E.map(function (e) {
+          return '<div class="hd"><div class="hn">الآية ' + n2a(e[0]) + '</div>' + (id === 'muyassar' && s.v[e[0] - 1] ? '<div class="ayt">' + esc(s.v[e[0] - 1]) + '</div>' : '') + '<div class="ht">' + esc(e[1]) + '</div></div>';
+        }).join(''));
+        if (shown < CH.length) {
+          box.insertAdjacentHTML('beforeend', '<button class="btn alt" id="tm" style="width:100%">عرض المزيد (الآيات ' + n2a(CH[shown][1]) + '–' + n2a(CH[shown][2]) + ')</button>');
+          $('#tm').onclick = more;
+        }
+      }).catch(bFail);
+    }
+    more();
+  }).catch(bFail);
+}
+
+/* ---------- تاريخ الطبري ---------- */
+var THM = null;
+function thIndex() {
+  if (THM) return Promise.resolve(THM);
+  return fetch('th-index.json').then(function (r) { return r.json(); }).then(function (j) { THM = j; return j; });
+}
+function thVol(vn) { return loadGz('th-' + vn); }
+function thEnd(D, i) {
+  var lv = D.n[i].l, j;
+  for (j = i + 1; j < D.n.length; j++) if (D.n[j].l <= lv) break;
+  return j;
+}
+function thKids(D, i) {
+  var lv = D.n[i].l, out = [], j;
+  for (j = i + 1; j < D.n.length; j++) { if (D.n[j].l <= lv) break; if (D.n[j].l === lv + 1) out.push(j); }
+  return out;
+}
+function thTop(D) {
+  var c = {}, i;
+  D.n.forEach(function (n) { c[n.l] = (c[n.l] || 0) + 1; });
+  var ks = Object.keys(c).map(Number).sort(function (a, b) { return a - b; });
+  for (i = 0; i < ks.length; i++) if (c[ks[i]] >= 5) return ks[i];
+  return ks.length ? ks[ks.length - 1] : 1;
+}
+function thSnip(n, ws) {
+  var i, k;
+  for (i = 0; i < n.p.length; i++) {
+    var t = norm(n.p[i]);
+    if (ws.every(function (w) { return t.indexOf(w) > -1; })) { k = Math.max(0, t.indexOf(ws[0]) - 40); return '…' + n.p[i].slice(k, k + 120); }
+  }
+  return '';
+}
+function thP(p) {
+  if (p.charAt(0) === '\u0002') return '<p class="pg">ص ' + n2a(p.slice(1)) + '</p>';
+  if (p.charAt(0) === '~') return '<p class="poem">' + esc(p.slice(1)) + '</p>';
+  return '<p class="tx">' + esc(p) + '</p>';
+}
+function vTarikh() {
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  thIndex().then(function (I) {
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الكتب</button><b>تاريخ الطبري</b></div>' +
+      '<div class="card"><p style="margin:0 0 8px"><b>تاريخ الرسل والملوك</b></p><p class="muted" style="margin:0">للإمام أبي جعفر محمد بن جرير الطبري (٢٢٤–٣١٠هـ)، على ترتيب السنين من ابتداء الخلق إلى آخر ما بلغ إليه الكتاب. النص كامل في عشرة أجزاء، ويُحمَّل كل جزء عند فتحه ثم يعمل بعدها بدون إنترنت.</p></div>' +
+      '<div class="card" style="padding:2px 10px">' + I.v.map(function (x) {
+        return '<button class="sl" data-v="' + x.n + '"><span><span class="no">' + n2a(x.n) + '</span>' + esc(x.t) + '</span><small>' + n2a(x.s) + ' عنوانًا</small></button>';
+      }).join('') + '</div>' +
+      '<p class="muted center">النص من نسخة المكتبة الشاملة المقابلة لطبعة دار المعارف المصرية بتحقيق محمد أبي الفضل إبراهيم، عبر مشروع OpenITI، والهوامش والفهارس محذوفة، وأرقام صفحات المطبوع مذكورة في مواضعها. الجزء الحادي عشر في المطبوع (صلة تاريخ الطبري لأريب) غير مشمول.</p>';
+    $('#bk').onclick = function () { go('books'); };
+    view.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { go('books', 'th:' + b.dataset.v); }; });
+  }).catch(bFail);
+}
+function vTarikhVol(vn) {
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  thVol(vn).then(function (D) {
+    var tops = [], topLv = thTop(D);
+    D.n.forEach(function (n, i) { if (n.l === topLv) tops.push(i); });
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الأجزاء</button><b>' + esc(D.t) + '</b></div>' +
+      '<input type="search" id="q" placeholder="ابحث في عنوان أو نص هذا الجزء..." style="margin-bottom:8px"><div id="res"></div>' +
+      '<div class="card" id="bl" style="padding:2px 10px">' + tops.map(function (i) {
+        var k = thKids(D, i).length;
+        return '<button class="sl" data-i="' + i + '"><span>' + esc(D.n[i].t) + '</span><small>' + (k ? n2a(k) + ' فصلًا' : '') + '</small></button>';
+      }).join('') + '</div>';
+    $('#bk').onclick = function () { go('books', 'th'); };
+    view.querySelectorAll('[data-i]').forEach(function (b) { b.onclick = function () { go('books', 'th:' + vn + ':' + b.dataset.i); }; });
+    var NT = null;
+    $('#q').oninput = function () {
+      var q = norm(this.value.trim()), box = $('#res'), list = $('#bl');
+      box.innerHTML = '';
+      if (!q) { list.hidden = false; return; }
+      list.hidden = true;
+      if (!NT) NT = D.n.map(function (n) { return norm(n.t + ' ' + n.p.join(' ')); });
+      var ws = q.split(/\s+/), hits = [];
+      NT.forEach(function (t, i) { if (ws.every(function (w) { return t.indexOf(w) > -1; })) hits.push(i); });
+      box.innerHTML = '<p class="muted center">' + (hits.length ? 'النتائج: ' + n2a(hits.length) : 'لا نتائج') + '</p>' + hits.slice(0, 40).map(function (i) {
+        return '<button class="sl" data-h="' + i + '"><span>' + esc(D.n[i].t) + '</span><small>' + esc(thSnip(D.n[i], ws)) + '</small></button>';
+      }).join('');
+      box.querySelectorAll('[data-h]').forEach(function (b) { b.onclick = function () { go('books', 'th:' + vn + ':' + b.dataset.h); }; });
+    };
+  }).catch(bFail);
+}
+function vTarikhSec(vn, i) {
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  thVol(vn).then(function (D) {
+    var n = D.n[i];
+    if (!n) { go('books', 'th:' + vn); return; }
+    var kids = thKids(D, i), crumbs = [], lv = n.l, j, k;
+    for (j = i - 1; j >= 0 && lv > 1; j--) { if (D.n[j].l < lv) { crumbs.unshift(D.n[j].t); lv = D.n[j].l; } }
+    var p = -1;
+    for (k = i - 1; k >= 0; k--) { if (D.n[k].l < n.l) { p = k; break; } }
+    var from = p + 1, to = p >= 0 ? thEnd(D, p) : D.n.length, sibs = [];
+    for (k = from; k < to; k++) if (D.n[k].l === n.l) sibs.push(k);
+    var pos = sibs.indexOf(i), pv = pos > 0 ? sibs[pos - 1] : null, nx = pos > -1 && pos < sibs.length - 1 ? sibs[pos + 1] : null;
+    var shown = 0, PG = 25;
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ ' + esc(D.t) + '</button><b>تاريخ الطبري</b></div>' +
+      (crumbs.length ? '<p class="muted center" style="margin:0 0 6px">' + crumbs.map(esc).join(' › ') + '</p>' : '') +
+      '<div class="sname" style="font-size:22px;line-height:1.5">' + esc(n.t) + '</div>' +
+      '<div id="tx"></div><div id="kd"></div>' +
+      '<div class="pnav"><button class="btn alt" id="pv"' + (pv === null ? ' disabled' : '') + '>‹ السابق</button><span class="pn">' + n2a(pos + 1) + ' / ' + n2a(sibs.length) + '</span><button class="btn" id="nx"' + (nx === null ? ' disabled' : '') + '>التالي ›</button></div>';
+    function more() {
+      var part = n.p.slice(shown, shown + PG); shown += part.length;
+      var box = $('#tx');
+      box.querySelectorAll('#tm').forEach(function (e) { e.remove(); });
+      box.insertAdjacentHTML('beforeend', part.map(thP).join(''));
+      if (shown < n.p.length) {
+        box.insertAdjacentHTML('beforeend', '<button class="btn alt" id="tm" style="width:100%">عرض المزيد (' + n2a(n.p.length - shown) + ')</button>');
+        $('#tm').onclick = more;
+      }
+    }
+    more();
+    if (kids.length) {
+      $('#kd').innerHTML = '<p class="muted center">الفصول</p><div class="card" style="padding:2px 10px">' + kids.map(function (kk) {
+        var kc = thKids(D, kk).length;
+        return '<button class="sl" data-k="' + kk + '"><span>' + esc(D.n[kk].t) + '</span><small>' + (kc ? n2a(kc) : '') + '</small></button>';
+      }).join('') + '</div>';
+      $('#kd').querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { go('books', 'th:' + vn + ':' + b.dataset.k); }; });
+    }
+    $('#bk').onclick = function () { go('books', 'th:' + vn); };
+    if (pv !== null) $('#pv').onclick = function () { go('books', 'th:' + vn + ':' + pv); };
+    if (nx !== null) $('#nx').onclick = function () { go('books', 'th:' + vn + ':' + nx); };
   }).catch(bFail);
 }
 
@@ -698,7 +847,8 @@ function vAbout() {
     '<li><b>السيرة النبوية:</b> عرض مفصل كتبه التطبيق بصياغته من كتب السيرة المعتمدة، على ترتيب وتواريخ «السيرة النبوية» لابن هشام و«الرحيق المختوم» كما يعرضها <a href="https://makkahlive.org/seerah/timeline" target="_blank" rel="noopener">makkahlive.org</a>، ولم يُنقل نص كتاب. الآيات من Tanzil.</li>' +
     '<li><b>صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، موطأ مالك، الأربعون النووية، الأربعون القدسية:</b> نصوص عربية من مشروع <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a> (رخصة Unlicense، ملك عام)، بدون تعديل على النص. أسماء الكتب بالعربية من مشروع HadithsJSONFormat (رخصة MIT) المأخوذ من sunnah.com. أرقام الأحاديث بترقيم المصدر (ترقيم فؤاد عبد الباقي لمسلم، وقد تظهر أرقام فرعية مثل ٨٫٠١ كما في المصدر).</li>' +
     '<li><b>رياض الصالحين:</b> من مشروع <a href="https://github.com/CheeseWithSauce/HadithsJSONFormat" target="_blank" rel="noopener">HadithsJSONFormat</a> (رخصة MIT)، المأخوذ من sunnah.com، بدون تعديل. أرقام الأحاديث بترقيم المصدر.</li>' +
-    '<li><b>التفسير الميسر وتفسير السعدي:</b> من <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">tafsir_api</a> (رخصة الكود MIT)، والنصوص من منصة <a href="https://qul.tarteel.ai" target="_blank" rel="noopener">Tarteel QUL</a>. الكتابان من التراث المنشور، ولم نجد رخصة صريحة لنص المنصة، والنص يُعرض بدون تعديل.</li>' +
+    '<li><b>التفسير الميسر وتفسير السعدي وجامع البيان (تفسير الطبري):</b> من <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">tafsir_api</a> (رخصة الكود MIT)، والنصوص من منصة <a href="https://qul.tarteel.ai" target="_blank" rel="noopener">Tarteel QUL</a>. الكتب من التراث المنشور، ولم نجد رخصة صريحة لنص المنصة، والنص يُعرض بدون تعديل، وحُذفت من جامع البيان هوامش المحقق الموضوعة بين قوسين مزدوجين ليبقى كلام الطبري وحده.</li>' +
+    '<li><b>تاريخ الطبري (تاريخ الرسل والملوك):</b> النص من نسخة <a href="https://shamela.ws/book/9783" target="_blank" rel="noopener">المكتبة الشاملة</a> المقابلة لطبعة دار المعارف المصرية بتحقيق محمد أبي الفضل إبراهيم، عبر <a href="https://github.com/OpenITI" target="_blank" rel="noopener">مشروع OpenITI</a> (رخصة CC BY-NC-SA 4.0)، مع حذف الهوامش والفهارس. أرقام صفحات المطبوع مذكورة في مواضعها. المطبوع أحد عشر جزءًا، والجزء الحادي عشر (صلة تاريخ الطبري) غير مشمول.</li>' +
     '<li><b>التلاوات الصوتية:</b> تُبَثّ من الإنترنت ولا تُحمَّل ولا تُحفظ على الموقع. المنشاوي والعجمي والشريم وعلي جابر وسعد الغامدي آية بآية من <a href="https://everyayah.com" target="_blank" rel="noopener">EveryAyah.com</a>. عبد المنعم عبد المبدئ (سورة كاملة) من شبكة Islamic Network (<a href="https://alquran.cloud" target="_blank" rel="noopener">alquran.cloud</a>). هزاع البلوشي (سورة كاملة) من <a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran.net</a>. حقوق التلاوات لأصحابها من القرّاء، ويمكن إزالة أي تلاوة بطلب منهم.</li>' +
     '<li><b>صفحات المصحف:</b> نسخة مصحف المدينة النبوية الرقمية (برواية حفص) من <a href="https://qurancomplex.gov.sa/mushaf-printing" target="_blank" rel="noopener">مجمع الملك فهد لطباعة المصحف الشريف</a>، الذي أتاح نشرها لعموم المسلمين مجانًا في التطبيقات والمواقع. الصور بصيغة SVG محوّلة من ملفات المجمع بواسطة مشروع <a href="https://github.com/batoulapps/quran-svg" target="_blank" rel="noopener">quran-svg</a> (رخصة MIT)، وتُحمَّل من شبكة jsDelivr ولا تُعدَّل.</li>' +
     '<li><b>مواقيت الصلاة:</b> مكتبة <a href="https://github.com/batoulapps/adhan-js" target="_blank" rel="noopener">Adhan</a> (رخصة MIT).</li>' +
