@@ -20,7 +20,7 @@ function load(name) {
 }
 
 var timers = [];
-function clearTimers() { timers.forEach(clearInterval); timers = []; removeCompass(); if (RCL.on || RCL.want || RCL.r) rclStop(true); }
+function clearTimers() { timers.forEach(clearInterval); timers = []; removeCompass(); if (RCL.on || RCL.want || RCL.r) rclStop(true); ttsStop(); }
 
 /* ---------- prayer settings ---------- */
 var CITIES = [
@@ -58,14 +58,14 @@ function hijri(d, full) { try { var x = new Date(d.getTime() + hadj() * 864e5); 
 function greg(d) { try { return d.toLocaleDateString('ar-EG-u-ca-gregory', dopt({ day: 'numeric', month: 'long', year: 'numeric' })); } catch (e) { return ''; } }
 
 /* ---------- views ---------- */
-var VERSION = '21 (7 ديسمبر 2026)';
+var VERSION = '22 (7 ديسمبر 2026)';
 var tab = 'home', arg = null;
 function go(t, a) { clearTimers(); tab = t; arg = a || null; render(); window.scrollTo(0, 0); }
 function render() {
   document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === (tab === 'about' ? '' : tab)); });
-  var titles = { home: 'سكينة', azkar: 'الأذكار', tasbih: 'السبحة', prayer: 'المواقيت والقبلة', quran: 'القرآن الكريم', rec: 'تسميع القرآن', hajj: 'الحج والعمرة', books: 'الكتب الإسلامية', about: 'عن التطبيق' };
+  var titles = { home: 'سكينة', azkar: 'الأذكار', tasbih: 'السبحة', prayer: 'المواقيت والقبلة', quran: 'القرآن الكريم', rec: 'تسميع القرآن', hajj: 'الحج والعمرة', books: 'الكتب الإسلامية', stories: 'قصص الأنبياء', about: 'عن التطبيق' };
   $('#title').textContent = titles[tab];
-  ({ home: vHome, azkar: vAzkar, tasbih: vTasbih, prayer: vPrayer, quran: vQuran, rec: vRec, hajj: vHajj, books: vBooks, about: vAbout })[tab]();
+  ({ home: vHome, azkar: vAzkar, tasbih: vTasbih, prayer: vPrayer, quran: vQuran, rec: vRec, hajj: vHajj, books: vBooks, stories: vStories, about: vAbout })[tab]();
 }
 
 function isIOS() { var ua = navigator.userAgent || ''; return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
@@ -94,6 +94,7 @@ function vHome() {
     '<button class="tile" data-go="hajj"><span class="e">🕋</span>الحج والعمرة<small>المناسك والفضل</small></button>' +
     '<button class="tile" data-go="rec"><span class="e">🎙️</span>تسميع القرآن<small>اسمع تلاوتك وراجعها</small></button>' +
     '<button class="tile" data-go="books"><span class="e">📚</span>الكتب الإسلامية<small>البخاري ومسلم والتفسير</small></button>' +
+    '<button class="tile" data-go="stories"><span class="e">📜</span>قصص الأنبياء<small>' + (store.get('stpos', null) ? 'أكمل من آخر وقفة' : 'اسمع القصة') + '</small></button>' +
     '<button class="tile" data-go="quran" data-a="bm"><span class="e">🔖</span>علامات الوقوف<small>' + (bmAll().length ? n2a(bmAll().length) + ' علامة' : 'لا توجد بعد') + '</small></button>' +
     '</div><p class="muted center" style="margin-top:18px">﴿أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ﴾ [الرعد: ٢٨]</p>';
   view.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { go(b.dataset.go, b.dataset.a); }; });
@@ -1058,6 +1059,134 @@ function vRec() {
     $('#rmic').onclick = rclStart;
     if (!rclSR()) { var b = $('#rmic'); if (b) { b.disabled = true; b.textContent = '🎙 غير مدعوم'; } var st0 = $('#rst'); if (st0) st0.textContent = 'المتصفح ده ما بيدعمش الاستماع. تقدر تسمع الآية وتتلوها بنفسك.'; }
   }).catch(function () { view.innerHTML = '<div class="card center">تعذّر تحميل نص القرآن. اتصل بالإنترنت مرة واحدة ثم يعمل بعدها.</div>'; });
+}
+
+/* ---------- قصص الأنبياء ---------- */
+var TTS = { on: false, i: 0, list: [], p: null };
+function ttsSupported() { try { return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); } catch (e) { return false; } }
+function ttsVoice() {
+  try {
+    var vs = window.speechSynthesis.getVoices() || [];
+    var ar = vs.filter(function (v) { return /^ar/i.test(v.lang || ''); });
+    if (!ar.length) return null;
+    var pref = ['maged', 'majed', 'laila', 'zeina', 'hoda', 'tarik', 'mariam', 'amany'];
+    for (var i = 0; i < pref.length; i++) {
+      for (var j = 0; j < ar.length; j++) if ((ar[j].name || '').toLowerCase().indexOf(pref[i]) > -1) return ar[j];
+    }
+    return ar[0];
+  } catch (e) { return null; }
+}
+function ttsStop() {
+  if (!TTS.on && !TTS.p) return;
+  TTS.on = false;
+  try { window.speechSynthesis.cancel(); } catch (e) {}
+  if (TTS.p && TTS.p.classList) TTS.p.classList.remove('st-hl');
+  TTS.p = null;
+  var b = $('#stplay'); if (b) b.textContent = '▶ اسمع الحلقة';
+  var s = $('#ststat'); if (s) s.textContent = '';
+}
+function ttsSplit(t) {
+  var out = [], cur = '';
+  String(t).replace(/([.!؟:])\s+/g, '$1\u0001').split('\u0001').forEach(function (s) {
+    if ((cur + ' ' + s).length > 180 && cur) { out.push(cur); cur = s; }
+    else cur = cur ? cur + ' ' + s : s;
+  });
+  if (cur) out.push(cur);
+  return out;
+}
+function ttsPlay(paras) {
+  if (TTS.on) { ttsStop(); return; }
+  if (!ttsSupported()) { toast('المتصفح ده ما بيدعمش القراءة الصوتية'); return; }
+  var synth = window.speechSynthesis, btn = $('#stplay'), stat = $('#ststat');
+  var q = [];
+  paras.forEach(function (p) { ttsSplit(p.text).forEach(function (t) { q.push({ el: p.el, text: t }); }); });
+  TTS.on = true; TTS.i = 0; TTS.list = q;
+  if (btn) btn.textContent = '⏸ إيقاف';
+  function step() {
+    if (!TTS.on) return;
+    if (TTS.i >= TTS.list.length) { ttsStop(); return; }
+    var it = TTS.list[TTS.i];
+    if (TTS.p && TTS.p.classList) TTS.p.classList.remove('st-hl');
+    TTS.p = it.el; if (it.el && it.el.classList) it.el.classList.add('st-hl');
+    if (it.el && it.el.scrollIntoView) { try { it.el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
+    var v = ttsVoice();
+    var u = new SpeechSynthesisUtterance(it.text);
+    u.lang = v ? v.lang : 'ar-EG';
+    if (v) u.voice = v;
+    u.rate = 0.95;
+    u.onend = function () { if (!TTS.on) return; TTS.i++; step(); };
+    u.onerror = function () { if (!TTS.on) return; ttsStop(); var s2 = $('#ststat'); if (s2) s2.textContent = 'الصوت العربي مش متاح على الجهاز. ثبّت صوت عربي من إعدادات الجهاز وجرّب تاني.'; toast('تعذّر تشغيل الصوت'); };
+    if (stat) stat.textContent = 'جارٍ القراءة · ' + n2a(TTS.i + 1) + ' من ' + n2a(TTS.list.length);
+    try { synth.speak(u); } catch (e) { ttsStop(); toast('تعذّر تشغيل الصوت، جرّب تاني'); }
+  }
+  step();
+}
+function stPos() { return store.get('stpos', null); }
+function stSave(id, ep) { store.set('stpos', { id: id, ep: ep, t: Date.now() }); }
+function stList() {
+  var pos = stPos();
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  load('stories').then(function (S) {
+    var cur = pos ? S.prophets.filter(function (p) { return p.id === pos.id; })[0] : null;
+    var h = '<div class="card"><p class="muted" style="margin:0">قصة كل نبي بصياغة مبسطة مبنية على القرآن، والآيات مكتوبة كما هي في المصحف. اضغط «اسمع الحلقة» في أي قصة لتسمعها.</p></div>';
+    if (cur) {
+      var e = cur.eps[Math.min(pos.ep, cur.eps.length) - 1];
+      h += '<button class="card st-resume" data-go="' + cur.id + ':' + e.n + '"><span class="st-re">▶</span><span><b>أكمل من آخر وقفة</b><small>' + esc(cur.n) + ' · ' + esc(e.t) + '</small></span></button>';
+    }
+    h += '<div class="card" style="padding:2px 10px">' + S.prophets.map(function (p) {
+      return '<button class="sl st-item" data-go="' + p.id + '"><span><b>' + esc(p.n) + '</b> <small>' + esc(p.t) + '</small><small class="st-meta">' + esc(p.meta) + '</small></span><small>' + (p.eps.length > 1 ? n2a(p.eps.length) + ' حلقات' : 'حلقة') + '</small></button>';
+    }).join('') + '</div>';
+    h += '<p class="muted center">قريبًا</p><div class="card st-soon" style="padding:2px 10px">' + S.soon.map(function (x) {
+      return '<div class="sl st-so"><span><b>' + esc(x.n) + '</b> <small>' + esc(x.d) + '</small></span><small>قريبًا</small></div>';
+    }).join('') + '</div>';
+    h += '<div class="card"><p class="muted" style="margin:0">الصياغة من عمل التطبيق وليست نصًّا منقولًا من كتاب. الآيات من مشروع <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> كما هي في المصحف، والمعاني مستعان عليها بتفسيري الميسّر والسعدي الموجودين في التطبيق. القصص للعبرة والتذكير، وليست بديلًا عن كتب التفسير والسيرة وأهل العلم.</p></div>';
+    view.innerHTML = h;
+    view.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { go('stories', b.dataset.go); }; });
+  }).catch(function () {
+    view.innerHTML = '<div class="card center">تعذّر تحميل القصص. اتصل بالإنترنت مرة واحدة ثم تعمل بعدها.</div>';
+  });
+}
+function stStory() {
+  var a = arg ? String(arg).split(':') : [];
+  var id = a[0], epn = +a[1] || 1;
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  load('stories').then(function (S) {
+    var p = S.prophets.filter(function (x) { return x.id === id; })[0];
+    if (!p) { return stList(); }
+    if (!(epn >= 1 && epn <= p.eps.length)) epn = 1;
+    var ep = p.eps[epn - 1];
+    stSave(p.id, ep.n);
+    var body = ep.blocks.map(function (b, i) {
+      if (b.p) return '<p class="st-p" data-i="' + i + '">' + esc(b.p) + '</p>';
+      return '<p class="ayah st-ay">' + esc(b.v) + '</p><p class="src center">' + esc(b.r) + '</p>';
+    }).join('');
+    var chips = p.eps.length > 1 ? '<div class="seg st-seg">' + p.eps.map(function (e) {
+      return '<button data-ep="' + e.n + '" class="' + (e.n === ep.n ? 'on' : '') + '">حلقة ' + n2a(e.n) + '</button>';
+    }).join('') + '</div>' : '';
+    view.innerHTML =
+      '<div class="rd-head"><button class="btn alt" id="stback">‹ القصص</button><b>' + esc(p.n) + '</b></div>' +
+      chips +
+      '<div class="card st-player"><div class="st-prow"><button class="btn" id="stplay">▶ اسمع الحلقة</button><span class="muted" id="ststat"></span></div>' +
+      '<p class="muted st-note">الحلقة ' + n2a(ep.n) + ' من ' + n2a(p.eps.length) + ' · ' + esc(ep.t) + ' · نحو ' + n2a(Math.max(1, Math.round(ep.w / 140))) + ' دقيقة. الصوت آلي من متصفحك، ولو ما سمعتش صوت عربي ثبّت صوتًا عربيًا من إعدادات الجهاز. الحلقات المسجلة بصوت بشري قريبًا.</p></div>' +
+      '<div class="card">' + body + '</div>' +
+      '<div class="btns st-nav"><button class="btn alt" id="stprev"' + (ep.n <= 1 ? ' disabled' : '') + '>‹ السابقة</button><button class="btn alt" id="stnext"' + (ep.n >= p.eps.length ? ' disabled' : '') + '>التالية ›</button></div>' +
+      '<div class="card"><p class="muted" style="margin:0">الصياغة من عمل التطبيق، والآيات من نص المصحف (Tanzil)، والمعاني بتفسيري الميسّر والسعدي. القصة للعبرة، وليست بديلًا عن كتب التفسير وأهل العلم.</p></div>';
+    $('#stback').onclick = function () { go('stories'); };
+    var pv = $('#stprev'), nx = $('#stnext');
+    if (pv) pv.onclick = function () { go('stories', p.id + ':' + (ep.n - 1)); };
+    if (nx) nx.onclick = function () { go('stories', p.id + ':' + (ep.n + 1)); };
+    view.querySelectorAll('[data-ep]').forEach(function (b) { b.onclick = function () { go('stories', p.id + ':' + b.dataset.ep); }; });
+    var paras = [];
+    view.querySelectorAll('.st-p').forEach(function (el) { paras.push({ el: el, text: el.textContent }); });
+    $('#stplay').onclick = function () { ttsPlay(paras); };
+  }).catch(function () {
+    view.innerHTML = '<div class="card center">تعذّر تحميل القصة. اتصل بالإنترنت مرة واحدة ثم تعمل بعدها.</div>';
+  });
+}
+function vStories() {
+  var a = arg ? String(arg).split(':') : [];
+  if (a[0]) return stStory();
+  return stList();
 }
 
 $('#tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) go(b.dataset.tab); };

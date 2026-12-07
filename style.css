@@ -108,3 +108,18 @@ a{color:var(--pri2)}
 .tx{font-family:Amiri,serif;font-size:19px;line-height:2.05;text-align:justify;margin:0 0 10px}
 .poem{font-family:Amiri,serif;font-size:18px;line-height:1.95;text-align:center;white-space:pre-line;color:var(--pri2);margin:6px 0 12px}
 .pg{text-align:center;color:var(--mute);font-size:12px;margin:10px 0}
+
+/* قصص الأنبياء */
+.st-resume{display:flex;align-items:center;gap:12px;text-align:start;width:100%;font-family:inherit;color:var(--ink);border-color:var(--gold)}
+.st-re{flex:0 0 auto;display:inline-flex;width:38px;height:38px;align-items:center;justify-content:center;border-radius:50%;background:var(--pri2);color:#fff;font-size:14px}
+.st-resume small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.st-item{display:flex}.st-item span b{font-family:Amiri,serif;font-size:19px}.st-item .st-meta{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.st-so{opacity:.55}
+.st-seg{margin-bottom:12px}
+.st-player{padding:12px}
+.st-prow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.st-note{font-size:12px;margin:8px 0 0}
+.st-p{font-size:17px;line-height:2;margin:0 0 12px}
+.st-p.st-hl{background:var(--soft);border-radius:10px;box-shadow:0 0 0 6px var(--soft)}
+.st-ay{font-family:Amiri,serif;font-size:20px;line-height:2.1;text-align:center;margin:10px 0 2px;color:var(--pri2)}
+.st-nav{margin:0 0 12px}
