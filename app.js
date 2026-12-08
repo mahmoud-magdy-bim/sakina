@@ -20,7 +20,7 @@ function load(name) {
 }
 
 var timers = [];
-function clearTimers() { timers.forEach(clearInterval); timers = []; removeCompass(); if (RCL.on || RCL.want || RCL.r) rclStop(true); ttsStop(); }
+function clearTimers() { timers.forEach(clearInterval); timers = []; removeCompass(); if (RCL.on || RCL.want || RCL.r) rclStop(true); ttsStop(); stAuStop(); }
 
 /* ---------- prayer settings ---------- */
 var CITIES = [
@@ -848,7 +848,7 @@ function vAbout() {
     '<li><b>ما لا يسع المسلم جهله:</b> نص الكتاب الصادر عن اللجنة العلمية برئاسة الشؤون الدينية بالمسجد الحرام والمسجد النبوي، من موقع <a href="https://risala.prh.gov.sa/ar/content/251" target="_blank" rel="noopener">رسالة الحرمين</a> التابع لرئاسة الشؤون الدينية بالمسجد الحرام والمسجد النبوي، وهو منشور هناك للقراءة والتحميل مجانًا، وينشره كذلك <a href="https://islamhouse.com/ar/books/2842433" target="_blank" rel="noopener">IslamHouse.com</a>. النص معروض بدون تعديل، والهوامش كما في الأصل في آخر الكتاب، وعلامات التخريج المرقّمة داخل المتن بقيت كما هي.</li>' +
     '<li><b>ملحق فضل الصدقات والأعمال الخيرية:</b> ملحق مستقل أُضيف بطلب من صاحب التطبيق، آياته من مشروع Tanzil وأحاديثه من بيانات التطبيق نفسها، وليس من نص أي كتاب ولا يُنسب لمؤلفيه.</li>' +
     '<li><b>السيرة النبوية:</b> عرض مفصل كتبه التطبيق بصياغته من كتب السيرة المعتمدة، على ترتيب وتواريخ «السيرة النبوية» لابن هشام و«الرحيق المختوم» كما يعرضها <a href="https://makkahlive.org/seerah/timeline" target="_blank" rel="noopener">makkahlive.org</a>، ولم يُنقل نص كتاب. الآيات من Tanzil.</li>' +
-    '<li><b>قصص الأنبياء:</b> عرض كتبه التطبيق بصياغته من القرآن، والآيات من مشروع <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> كما هي في المصحف، والمعاني مستعان عليها بتفسيري الميسّر والسعدي الموجودين في التطبيق. لم يُنقل نص كتاب، والحلقات تُقرأ بصوت المتصفح (لا ملفات صوتية مضمّنة).</li>' +
+    '<li><b>قصص الأنبياء:</b> عرض كتبه التطبيق بصياغته من القرآن، والآيات من مشروع <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> كما هي في المصحف، والمعاني مستعان عليها بتفسيري الميسّر والسعدي الموجودين في التطبيق. لم يُنقل نص كتاب، وبعض الحلقات مضمّنة بتعليق صوتي مسجّل يعمل بدون إنترنت، والباقي يُقرأ بصوت المتصفح.</li>' +
     '<li><b>صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، موطأ مالك، الأربعون النووية، الأربعون القدسية:</b> نصوص عربية من مشروع <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener">hadith-api</a> (رخصة Unlicense، ملك عام)، بدون تعديل على النص. أسماء الكتب بالعربية من مشروع HadithsJSONFormat (رخصة MIT) المأخوذ من sunnah.com. أرقام الأحاديث بترقيم المصدر (ترقيم فؤاد عبد الباقي لمسلم، وقد تظهر أرقام فرعية مثل ٨٫٠١ كما في المصدر).</li>' +
     '<li><b>رياض الصالحين:</b> من مشروع <a href="https://github.com/CheeseWithSauce/HadithsJSONFormat" target="_blank" rel="noopener">HadithsJSONFormat</a> (رخصة MIT)، المأخوذ من sunnah.com، بدون تعديل. أرقام الأحاديث بترقيم المصدر.</li>' +
     '<li><b>التفسير الميسر وتفسير السعدي وجامع البيان (تفسير الطبري):</b> من <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">tafsir_api</a> (رخصة الكود MIT)، والنصوص من منصة <a href="https://qul.tarteel.ai" target="_blank" rel="noopener">Tarteel QUL</a>. الكتب من التراث المنشور، ولم نجد رخصة صريحة لنص المنصة، والنص يُعرض بدون تعديل، وحُذفت من جامع البيان هوامش المحقق الموضوعة بين قوسين مزدوجين ليبقى كلام الطبري وحده.</li>' +
@@ -1122,6 +1122,43 @@ function ttsPlay(paras) {
   }
   step();
 }
+var STAU = { el: null, src: '' };
+function stAuStop() {
+  var b = $('#stplay'), s = $('#ststat');
+  if (STAU.el) { try { STAU.el.pause(); } catch (e) {} try { STAU.el.removeAttribute('src'); } catch (e) {} }
+  STAU.el = null; STAU.src = '';
+  if (b) b.textContent = '\u25B6 \u0627\u0633\u0645\u0639 \u0627\u0644\u062d\u0644\u0642\u0629';
+  if (s) s.textContent = '';
+}
+function stAuFallback(paras) {
+  var s = $('#ststat'); if (s) s.textContent = '\u0627\u0644\u062a\u0639\u0644\u064a\u0642 \u0627\u0644\u0645\u0633\u062c\u0651\u0644 \u0645\u0634 \u0645\u062a\u0627\u062d\u060c \u0648\u0647\u0646\u0642\u0631\u0623 \u0627\u0644\u062d\u0644\u0642\u0629 \u0628\u0635\u0648\u062a \u0627\u0644\u0645\u062a\u0635\u0641\u062d.';
+  if (paras && paras.length && !TTS.on) ttsPlay(paras);
+}
+function stAuClock(a) {
+  var t = Math.floor(a.currentTime || 0), d = Math.floor(a.duration || 0);
+  function mm(x) { return n2a(Math.floor(x / 60)) + ':' + ('0' + n2a(Math.floor(x % 60))).slice(-2); }
+  return d ? mm(t) + ' / ' + mm(d) : mm(t);
+}
+function stAuPlay(src, paras) {
+  var btn = $('#stplay'), stat = $('#ststat');
+  if (STAU.el && STAU.src === src) {
+    if (STAU.el.paused) { STAU.el.play().catch(function () { stAuStop(); stAuFallback(paras); }); }
+    else { STAU.el.pause(); }
+    return;
+  }
+  stAuStop(); ttsStop();
+  var a = new Audio();
+  a.preload = 'auto';
+  a.src = src;
+  STAU.el = a; STAU.src = src;
+  a.onended = function () { stAuStop(); };
+  a.onerror = function () { stAuStop(); stAuFallback(paras); };
+  a.onplay = function () { if (btn) btn.textContent = '\u23F8 \u0625\u064a\u0642\u0627\u0641'; };
+  a.onpause = function () { if (btn && !a.ended) btn.textContent = '\u25B6 \u0645\u062a\u0627\u0628\u0639\u0629 \u0627\u0644\u062d\u0644\u0642\u0629'; };
+  a.ontimeupdate = function () { if (stat) stat.textContent = '\u0627\u0644\u062a\u0639\u0644\u064a\u0642 \u0627\u0644\u0635\u0648\u062a\u064a \u00b7 ' + stAuClock(a); };
+  if (btn) btn.textContent = '\u2026 \u062c\u0627\u0631\u064d \u0627\u0644\u062a\u062d\u0645\u064a\u0644';
+  a.play().catch(function () { stAuStop(); stAuFallback(paras); });
+}
 function stPos() { return store.get('stpos', null); }
 function stSave(id, ep) { store.set('stpos', { id: id, ep: ep, t: Date.now() }); }
 function stList() {
@@ -1129,7 +1166,9 @@ function stList() {
   view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
   load('stories').then(function (S) {
     var cur = pos ? S.prophets.filter(function (p) { return p.id === pos.id; })[0] : null;
-    var h = '<div class="card"><p class="muted" style="margin:0">قصص ' + n2a(S.prophets.filter(function (p) { return p.eps.length; }).length) + ' نبيًّا، كل قصة بصياغة مبسطة مبنية على القرآن، والآيات مكتوبة كما هي في المصحف. اضغط «اسمع الحلقة» في أي قصة لتسمعها.</p></div>';
+    var auMap = S.audio || {};
+    function recN(p) { return p.eps.filter(function (e) { return auMap[p.id + ':' + e.n]; }).length; }
+    var h = '<div class="card"><p class="muted" style="margin:0">قصص ' + n2a(S.prophets.filter(function (p) { return p.eps.length; }).length) + ' نبيًّا، كل قصة بصياغة مبسطة مبنية على القرآن، والآيات مكتوبة كما هي في المصحف. اضغط «اسمع الحلقة» في أي قصة لتسمعها. الحلقات اللي جنبها علامة سماعة مسجّلة بتعليق صوتي، والباقي بصوت المتصفح.</p></div>';
     if (cur) {
       var e = cur.eps[Math.min(pos.ep, cur.eps.length) - 1];
       h += '<button class="card st-resume" data-go="' + cur.id + ':' + e.n + '"><span class="st-re">▶</span><span><b>أكمل من آخر وقفة</b><small>' + esc(cur.n) + ' · ' + esc(e.t) + '</small></span></button>';
@@ -1138,7 +1177,7 @@ function stList() {
       if (p.link) {
         return '<button class="sl st-item" data-bk="' + p.link + '"><span><b>' + esc(p.n) + '</b> <small>' + esc(p.t) + '</small><small class="st-meta">' + esc(p.meta) + '</small></span><small>السيرة ›</small></button>';
       }
-      return '<button class="sl st-item" data-go="' + p.id + '"><span><b>' + esc(p.n) + '</b> <small>' + esc(p.t) + '</small><small class="st-meta">' + esc(p.meta) + '</small></span><small>' + (p.eps.length > 1 ? n2a(p.eps.length) + ' حلقات' : 'حلقة') + '</small></button>';
+      return '<button class="sl st-item" data-go="' + p.id + '"><span><b>' + esc(p.n) + '</b> <small>' + esc(p.t) + '</small><small class="st-meta">' + esc(p.meta) + '</small></span><small>' + (p.eps.length > 1 ? n2a(p.eps.length) + ' حلقات' : 'حلقة') + (recN(p) ? ' · \uD83C\uDFA7 ' + n2a(recN(p)) : '') + '</small></button>';
     }).join('') + '</div>';
     if (S.soon && S.soon.length) {
       h += '<p class="muted center">قريبًا</p><div class="card st-soon" style="padding:2px 10px">' + S.soon.map(function (x) {
@@ -1163,6 +1202,7 @@ function stStory() {
     if (!(epn >= 1 && epn <= p.eps.length)) epn = 1;
     var ep = p.eps[epn - 1];
     stSave(p.id, ep.n);
+    var au = (S.audio && S.audio[p.id + ':' + ep.n]) || '';
     var body = ep.blocks.map(function (b, i) {
       if (b.p) return '<p class="st-p" data-i="' + i + '">' + esc(b.p) + '</p>';
       return '<p class="ayah st-ay">' + esc(b.v) + '</p><p class="src center">' + esc(b.r) + '</p>';
@@ -1174,7 +1214,7 @@ function stStory() {
       '<div class="rd-head"><button class="btn alt" id="stback">‹ القصص</button><b>' + esc(p.n) + '</b></div>' +
       chips +
       '<div class="card st-player"><div class="st-prow"><button class="btn" id="stplay">▶ اسمع الحلقة</button><span class="muted" id="ststat"></span></div>' +
-      '<p class="muted st-note">الحلقة ' + n2a(ep.n) + ' من ' + n2a(p.eps.length) + ' · ' + esc(ep.t) + ' · نحو ' + n2a(Math.max(1, Math.round(ep.w / 140))) + ' دقيقة. الصوت آلي من متصفحك، ولو ما سمعتش صوت عربي ثبّت صوتًا عربيًا من إعدادات الجهاز. الحلقات المسجلة بصوت بشري قريبًا.</p></div>' +
+      '<p class="muted st-note">الحلقة ' + n2a(ep.n) + ' من ' + n2a(p.eps.length) + ' · ' + esc(ep.t) + ' · نحو ' + n2a(Math.max(1, Math.round(ep.w / 140))) + ' دقيقة. ' + (au ? 'الحلقة مسجّلة بتعليق صوتي واضح، وتعمل من غير إنترنت بعد أول مرة.' : 'الصوت آلي من متصفحك، ولو ما سمعتش صوت عربي ثبّت صوتًا عربيًا من إعدادات الجهاز.') + '</p></div>' +
       '<div class="card">' + body + '</div>' +
       '<div class="btns st-nav"><button class="btn alt" id="stprev"' + (ep.n <= 1 ? ' disabled' : '') + '>‹ السابقة</button><button class="btn alt" id="stnext"' + (ep.n >= p.eps.length ? ' disabled' : '') + '>التالية ›</button></div>' +
       '<div class="card"><p class="muted" style="margin:0">الصياغة من عمل التطبيق، والآيات من نص المصحف (Tanzil)، والمعاني بتفسيري الميسّر والسعدي. القصة للعبرة، وليست بديلًا عن كتب التفسير وأهل العلم.</p></div>';
@@ -1185,7 +1225,7 @@ function stStory() {
     view.querySelectorAll('[data-ep]').forEach(function (b) { b.onclick = function () { go('stories', p.id + ':' + b.dataset.ep); }; });
     var paras = [];
     view.querySelectorAll('.st-p').forEach(function (el) { paras.push({ el: el, text: el.textContent }); });
-    $('#stplay').onclick = function () { ttsPlay(paras); };
+    $('#stplay').onclick = function () { if (au) stAuPlay(au, paras); else ttsPlay(paras); };
   }).catch(function () {
     view.innerHTML = '<div class="card center">تعذّر تحميل القصة. اتصل بالإنترنت مرة واحدة ثم تعمل بعدها.</div>';
   });
