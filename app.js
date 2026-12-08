@@ -1122,11 +1122,32 @@ function ttsPlay(paras) {
   }
   step();
 }
-var STAU = { el: null, src: '' };
+var STAU = { el: null, src: '', key: '' };
+function stAuBlobUrl(key) {
+  var b64 = (window.SKAU && window.SKAU[key]) || '';
+  if (!b64) return '';
+  try {
+    var bin = atob(b64), n = bin.length, arr = new Uint8Array(n);
+    for (var i = 0; i < n; i++) arr[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([arr], { type: 'audio/mpeg' }));
+  } catch (e) { return ''; }
+}
+function stAuLoadParts(list, cb) {
+  var i = 0;
+  (function next() {
+    if (i >= list.length) { cb(''); return; }
+    var s = document.createElement('script');
+    s.src = list[i++];
+    s.onload = next;
+    s.onerror = function () { cb('err'); };
+    document.head.appendChild(s);
+  })();
+}
 function stAuStop() {
   var b = $('#stplay'), s = $('#ststat');
   if (STAU.el) { try { STAU.el.pause(); } catch (e) {} try { STAU.el.removeAttribute('src'); } catch (e) {} }
-  STAU.el = null; STAU.src = '';
+  if (STAU.src && STAU.src.indexOf('blob:') === 0) { try { URL.revokeObjectURL(STAU.src); } catch (e) {} }
+  STAU.el = null; STAU.src = ''; STAU.key = '';
   if (b) b.textContent = '\u25B6 \u0627\u0633\u0645\u0639 \u0627\u0644\u062d\u0644\u0642\u0629';
   if (s) s.textContent = '';
 }
@@ -1139,18 +1160,29 @@ function stAuClock(a) {
   function mm(x) { return n2a(Math.floor(x / 60)) + ':' + ('0' + n2a(Math.floor(x % 60))).slice(-2); }
   return d ? mm(t) + ' / ' + mm(d) : mm(t);
 }
-function stAuPlay(src, paras) {
+function stAuPlay(src, paras, key) {
   var btn = $('#stplay'), stat = $('#ststat');
-  if (STAU.el && STAU.src === src) {
+  if (STAU.el && (key ? STAU.key === key : STAU.src === src)) {
     if (STAU.el.paused) { STAU.el.play().catch(function () { stAuStop(); stAuFallback(paras); }); }
     else { STAU.el.pause(); }
+    return;
+  }
+  if (Array.isArray(src)) {
+    stAuStop(); ttsStop();
+    if (btn) btn.textContent = '\u2026 \u062c\u0627\u0631\u064d \u0627\u0644\u062a\u062d\u0645\u064a\u0644';
+    if (stat) stat.textContent = '\u0628\u0646\u062d\u0645\u0651\u0644 \u0627\u0644\u062a\u0639\u0644\u064a\u0642 \u0627\u0644\u0635\u0648\u062a\u064a\u2026';
+    stAuLoadParts(src, function (err) {
+      var url = err ? '' : stAuBlobUrl(key);
+      if (!url) { stAuStop(); stAuFallback(paras); return; }
+      stAuPlay(url, paras, key);
+    });
     return;
   }
   stAuStop(); ttsStop();
   var a = new Audio();
   a.preload = 'auto';
   a.src = src;
-  STAU.el = a; STAU.src = src;
+  STAU.el = a; STAU.src = src; STAU.key = key || '';
   a.onended = function () { stAuStop(); };
   a.onerror = function () { stAuStop(); stAuFallback(paras); };
   a.onplay = function () { if (btn) btn.textContent = '\u23F8 \u0625\u064a\u0642\u0627\u0641'; };
@@ -1225,7 +1257,7 @@ function stStory() {
     view.querySelectorAll('[data-ep]').forEach(function (b) { b.onclick = function () { go('stories', p.id + ':' + b.dataset.ep); }; });
     var paras = [];
     view.querySelectorAll('.st-p').forEach(function (el) { paras.push({ el: el, text: el.textContent }); });
-    $('#stplay').onclick = function () { if (au) stAuPlay(au, paras); else ttsPlay(paras); };
+    $('#stplay').onclick = function () { if (au) stAuPlay(au, paras, p.id + ':' + ep.n); else ttsPlay(paras); };
   }).catch(function () {
     view.innerHTML = '<div class="card center">تعذّر تحميل القصة. اتصل بالإنترنت مرة واحدة ثم تعمل بعدها.</div>';
   });
