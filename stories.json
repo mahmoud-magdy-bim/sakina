@@ -2143,7 +2143,18 @@
  ],
  "soon": [],
  "audio": {
-  "adam:1": "audio/stories/adam-1.mp3",
-  "yusuf:1": "audio/stories/yusuf-1.mp3"
+  "adam:1": [
+   "audio/stories/adam-1.a.js",
+   "audio/stories/adam-1.b.js",
+   "audio/stories/adam-1.c.js",
+   "audio/stories/adam-1.d.js"
+  ],
+  "yusuf:1": [
+   "audio/stories/yusuf-1.a.js",
+   "audio/stories/yusuf-1.b.js",
+   "audio/stories/yusuf-1.c.js",
+   "audio/stories/yusuf-1.d.js",
+   "audio/stories/yusuf-1.e.js"
+  ]
  }
 }
