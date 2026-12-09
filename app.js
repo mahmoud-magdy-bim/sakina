@@ -590,7 +590,7 @@ function vBooks() {
     '<p class="muted center">يُحمَّل كل كتاب عند أول فتح ثم يعمل بدون إنترنت.</p>';
   view.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { var g = b.dataset.g; if (g === 'az') go('azkar'); else go('books', g); }; });
 }
-var SYV = { 1: 4 };
+var SYV = { 1: 4, 2: 4, 3: 4, 4: 4, 5: 3 };
 function syKeys() { return Object.keys(SYV).map(Number).sort(function (x, y) { return x - y; }); }
 function syVol(v) {
   var key = 'siyar-' + v;
