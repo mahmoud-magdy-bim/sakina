@@ -1,4 +1,4 @@
-var V = 'sakina-v31';
+var V = 'sakina-v32';
 var FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'adhan.min.js', 'azkar.json', 'azkar2.json', 'tf-index.json', 'th-index.json', 'pages.json', 'quran.json', 'stories.json', 'Amiri-Regular.ttf', 'Amiri-Bold.ttf', 'AmiriQuran.ttf', 'icons-icon-192.png', 'icons-icon-512.png'];
 var FRESH = /(\.html|\.css|\/app\.js|\.webmanifest|azkar2?\.json|pages\.json|tf-index\.json)$|\/$/;
 self.addEventListener('install', function (e) {
