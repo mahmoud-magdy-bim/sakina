@@ -561,6 +561,9 @@ function vBooks() {
   var a = arg ? String(arg).split(':') : [];
   if (a[0] === 'h' && a[2] !== undefined && a[2] !== '') return hBook(a[1], +a[2], +a[3] || 0);
   if (a[0] === 'h') return hColl(a[1]);
+  if (a[0] === 'sy' && a[1] && a[2] !== undefined) return vSiyarBio(+a[1], +a[2]);
+  if (a[0] === 'sy' && a[1]) return vSiyarVol(+a[1]);
+  if (a[0] === 'sy') return vSiyar();
   if (a[0] === 'th' && a[1] && a[2] !== undefined) return vTarikhSec(+a[1], +a[2]);
   if (a[0] === 'th' && a[1]) return vTarikhVol(+a[1]);
   if (a[0] === 'th') return vTarikh();
@@ -577,6 +580,7 @@ function vBooks() {
   view.innerHTML = '<p class="muted center">كتب الحديث</p><div class="card" style="padding:2px 10px">' + HCOL.map(function (c) { return '<button class="sl bk" data-g="h:' + c[0] + '"><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span><small>' + c[3] + '</small></button>'; }).join('') + '</div>' +
     '<p class="muted center">التفسير</p><div class="card" style="padding:2px 10px">' + TAF.map(function (c) { return '<button class="sl bk" data-g="t:' + c[0] + '"><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span><small>' + c[3] + '</small></button>'; }).join('') + '</div>' +
     '<p class="muted center">التاريخ</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="th"><span><b>تاريخ الطبري</b><small>تاريخ الرسل والملوك — الإمام أبو جعفر محمد بن جرير الطبري — النص الكامل في عشرة أجزاء</small></span><small>٣٫٥ ميجا</small></button></div>' +
+    '<p class="muted center">التراجم</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="sy"><span><b>سير أعلام النبلاء</b><small>الإمام الذهبي — طبعة مؤسسة الرسالة بتحقيق شعيب الأرناؤوط — كل ترجمة بقسم مستقل وبحث داخل الكتاب</small></span><small>جديد</small></button></div>' +
     '<p class="muted center">الرد على الشبهات</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="d"><span><b>الرد على الشبهات</b><small>قاموس الأسئلة الشائعة حول الإسلام، ٢٢٢ سؤالًا وجوابًا (مركز رواد الترجمة، IslamHouse)</small></span><small>٠٫٣ ميجا</small></button></div>' +
     '<p class="muted center">العقيدة وأحكام الإسلام</p><div class="card" style="padding:2px 10px">' +
     '<button class="sl bk" data-g="m"><span><b>ما لا يسع المسلم جهله</b><small>اللجنة العلمية برئاسة الشؤون الدينية بالمسجد الحرام والمسجد النبوي — النص الكامل داخل التطبيق</small></span><small>٠٫١٦ ميجا</small></button>' +
@@ -585,6 +589,98 @@ function vBooks() {
     '<p class="muted center">حصن المسلم</p><div class="card" style="padding:2px 10px"><button class="sl bk" data-g="az"><span><b>حصن المسلم</b><small>أذكار الصباح والمساء وبعد الصلاة والنوم، في تبويب الأذكار</small></span></button></div>' +
     '<p class="muted center">يُحمَّل كل كتاب عند أول فتح ثم يعمل بدون إنترنت.</p>';
   view.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { var g = b.dataset.g; if (g === 'az') go('azkar'); else go('books', g); }; });
+}
+var SYV = { 1: 4 };
+function syKeys() { return Object.keys(SYV).map(Number).sort(function (x, y) { return x - y; }); }
+function syVol(v) {
+  var key = 'siyar-' + v;
+  if (mem[key]) return Promise.resolve(mem[key]);
+  if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('nogz'));
+  var ps = [], i;
+  for (i = 0; i < SYV[v]; i++) ps.push(fetch(key + '.' + i + '.txt').then(function (r) { if (!r.ok) throw new Error('http'); return r.text(); }));
+  return Promise.all(ps).then(function (a) {
+    var bin = atob(a.join('').replace(/\s+/g, '')), u = new Uint8Array(bin.length), k;
+    for (k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+    return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  }).then(function (j) { mem[key] = j; return j; });
+}
+function syIdx() { return Promise.all(syKeys().map(function (v) { return load('siyar-idx-' + v); })).then(function (a) { var I = {}; syKeys().forEach(function (v, i) { I[v] = a[i]; }); return I; }); }
+function syTx(s) { return esc(String(s).replace(/\u200c/g, '').replace(/\s+/g, ' ').trim()); }
+function vSiyar() {
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  syIdx().then(function (I) {
+    
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ الكتب</button><b>سير أعلام النبلاء</b></div>' +
+      '<div class="card"><p style="margin:0 0 8px"><b>سير أعلام النبلاء</b></p><p class="muted" style="margin:0">للإمام شمس الدين أبي عبد الله محمد بن أحمد الذهبي (٦٧٣–٧٤٨هـ). كل ترجمة في صفحة مستقلة برقمها واسمها، ويمكن البحث في أسماء التراجم وفي نصوصها. يُحمَّل كل مجلد عند فتحه ثم يعمل بعدها بدون إنترنت.</p></div>' +
+      '<input type="search" id="q" placeholder="ابحث عن اسم في كل المجلدات المتاحة..." style="margin-bottom:8px"><div id="res"></div>' +
+      '<div class="card" id="bl" style="padding:2px 10px">' + syKeys().map(function (v) {
+        var L = (I[v] || []).filter(function (b) { return b[0]; });
+        return '<button class="sl" data-v="' + v + '"><span><span class="no">' + n2a(v) + '</span>المجلد ' + n2a(v) + '</span><small>' + n2a(L.length) + ' ترجمة (' + n2a(L[0][0]) + '–' + n2a(L[L.length - 1][0]) + ')</small></button>';
+      }).join('') + '</div>' +
+      '<p class="muted center">النص من نسخة المكتبة الشاملة لطبعة مؤسسة الرسالة (الثالثة، ١٤٠٥هـ/١٩٨٥م) بتحقيق شعيب الأرناؤوط وآخرين، وترقيم الصفحات موافق للمطبوع، والهوامش محفوظة. رؤوس التراجم وأرقامها في هذه النسخة الإلكترونية ليست من أصل المطبوع. المتاح الآن: ' + n2a(syKeys().length) + ' من ٢٣ مجلدًا، والبقية تُضاف تباعًا.</p>';
+    $('#bk').onclick = function () { go('books'); };
+    view.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { go('books', 'sy:' + b.dataset.v); }; });
+    var NI = null;
+    $('#q').oninput = function () {
+      var q = norm(this.value.trim()), box = $('#res'), list = $('#bl');
+      box.innerHTML = '';
+      if (!q) { list.hidden = false; return; }
+      list.hidden = true;
+      if (!NI) { NI = []; syKeys().forEach(function (v) { (I[v] || []).forEach(function (b, i) { if (b[0]) NI.push([v, i, b[0], b[1], norm(b[1])]); }); }); }
+      var ws = q.split(/\s+/), hits = NI.filter(function (x) { return ws.every(function (w) { return x[4].indexOf(w) > -1; }); });
+      box.innerHTML = '<p class="muted center">' + (hits.length ? 'النتائج: ' + n2a(hits.length) : 'لا نتائج في أسماء التراجم، افتح مجلدًا للبحث في النص') + '</p>' + hits.slice(0, 60).map(function (x) {
+        return '<button class="sl" data-h="' + x[0] + ':' + x[1] + '"><span><span class="no">' + n2a(x[2]) + '</span>' + syTx(x[3]) + '</span><small>م ' + n2a(x[0]) + '</small></button>';
+      }).join('');
+      box.querySelectorAll('[data-h]').forEach(function (b) { b.onclick = function () { go('books', 'sy:' + b.dataset.h); }; });
+    };
+  }).catch(bFail);
+}
+function vSiyarVol(v) {
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  syVol(v).then(function (D) {
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ المجلدات</button><b>سير أعلام النبلاء، المجلد ' + n2a(v) + '</b></div>' +
+      '<input type="search" id="q" placeholder="ابحث في اسم الترجمة أو نصها في هذا المجلد، أو اكتب رقمها..." style="margin-bottom:8px"><div id="res"></div>' +
+      '<div class="card" id="bl" style="padding:2px 10px">' + D.map(function (b, i) {
+        return '<button class="sl" data-i="' + i + '"><span><span class="no">' + (b[0] ? n2a(b[0]) : '·') + '</span>' + syTx(b[1]) + '</span><small>ص ' + n2a(b[2]) + '</small></button>';
+      }).join('') + '</div>';
+    $('#bk').onclick = function () { go('books', 'sy'); };
+    view.querySelectorAll('[data-i]').forEach(function (b) { b.onclick = function () { go('books', 'sy:' + v + ':' + b.dataset.i); }; });
+    var NT = null;
+    $('#q').oninput = function () {
+      var q = norm(this.value.trim()), box = $('#res'), list = $('#bl');
+      box.innerHTML = '';
+      if (!q) { list.hidden = false; return; }
+      list.hidden = true;
+      var hits = [], ws, num = /^\d+$/.test(q);
+      if (num) { D.forEach(function (b, i) { if (String(b[0]) === q) hits.push(i); }); ws = [q]; }
+      else {
+        if (!NT) NT = D.map(function (b) { return norm(b[1] + ' ' + b[3].map(function (s) { return s[1]; }).join(' ')); });
+        ws = q.split(/\s+/);
+        NT.forEach(function (t, i) { if (ws.every(function (w) { return t.indexOf(w) > -1; })) hits.push(i); });
+      }
+      box.innerHTML = '<p class="muted center">' + (hits.length ? 'النتائج: ' + n2a(hits.length) : 'لا نتائج') + '</p>' + hits.slice(0, 60).map(function (i) {
+        var b = D[i], sn = '';
+        if (!num) { b[3].some(function (s) { var t = norm(s[1]); if (ws.every(function (w) { return t.indexOf(w) > -1; })) { var k = Math.max(0, t.indexOf(ws[0]) - 40); sn = '…' + s[1].replace(/\u200c/g, '').slice(k, k + 100); return true; } return false; }); }
+        return '<button class="sl" data-h="' + i + '"><span><span class="no">' + (b[0] ? n2a(b[0]) : '·') + '</span>' + syTx(b[1]) + '</span><small>' + esc(sn) + '</small></button>';
+      }).join('');
+      box.querySelectorAll('[data-h]').forEach(function (x) { x.onclick = function () { go('books', 'sy:' + v + ':' + x.dataset.h); }; });
+    };
+  }).catch(bFail);
+}
+function vSiyarBio(v, i) {
+  view.innerHTML = '<p class="muted center">جارٍ التحميل...</p>';
+  syVol(v).then(function (D) {
+    var b = D[i]; if (!b) { go('books', 'sy:' + v); return; }
+    var pv = D[i - 1], nx = D[i + 1];
+    view.innerHTML = '<div class="rd-head"><button class="btn alt" id="bk">‹ التراجم</button><b>م ' + n2a(v) + (b[0] ? ' · ترجمة ' + n2a(b[0]) : '') + '</b></div>' +
+      '<div class="card"><h2 style="margin:0 0 6px;font-size:20px">' + syTx(b[1]) + '</h2><p class="muted" style="margin:0">المجلد ' + n2a(v) + '، من الصفحة ' + n2a(b[2]) + (b[3].length ? ' إلى ' + n2a(b[3][b[3].length - 1][0]) : '') + '</p></div>' +
+      '<div class="card">' + b[3].map(function (s) { return '<p class="pg">ص ' + n2a(s[0]) + '</p><p class="tx">' + syTx(s[1]) + '</p>'; }).join('') + '</div>' +
+      (b[4].length ? '<div class="card"><p class="muted" style="margin:0 0 6px"><b>الهوامش</b></p>' + b[4].map(function (f) { return '<p class="tx" style="font-size:15px"><small class="muted">ص ' + n2a(f[0]) + '</small> ' + syTx(f[1]) + '</p>'; }).join('') + '</div>' : '') +
+      '<div class="pnav">' + (pv ? '<button class="btn alt" id="pv">‹ السابق</button>' : '<span></span>') + (nx ? '<button class="btn alt" id="nx">التالي ›</button>' : '<span></span>') + '</div>';
+    $('#bk').onclick = function () { go('books', 'sy:' + v); };
+    if (pv) $('#pv').onclick = function () { go('books', 'sy:' + v + ':' + (i - 1)); };
+    if (nx) $('#nx').onclick = function () { go('books', 'sy:' + v + ':' + (i + 1)); };
+  }).catch(bFail);
 }
 function hMeta(id) { return HCOL.filter(function (c) { return c[0] === id; })[0]; }
 function hCard(h, bn) { return '<div class="hd"><div class="hn">' + (h[0] === '' ? 'حديث' : 'حديث رقم ' + n2a(h[0])) + (bn ? ' <small>| ' + esc(bn) + '</small>' : '') + '</div><div class="ht">' + esc(h[2]) + '</div></div>'; }
