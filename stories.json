@@ -2143,18 +2143,17 @@
  ],
  "soon": [],
  "audio": {
-  "adam:1": [
-   "audio/stories/adam-1.a.js",
-   "audio/stories/adam-1.b.js",
-   "audio/stories/adam-1.c.js",
-   "audio/stories/adam-1.d.js"
-  ],
-  "yusuf:1": [
-   "audio/stories/yusuf-1.a.js",
-   "audio/stories/yusuf-1.b.js",
-   "audio/stories/yusuf-1.c.js",
-   "audio/stories/yusuf-1.d.js",
-   "audio/stories/yusuf-1.e.js"
+  "adam:1": "audio/stories/adam-1.mp3",
+  "yusuf:1": "audio/stories/yusuf-1.mp3",
+  "musa:1": [
+   "audio/stories/musa-1.a.js",
+   "audio/stories/musa-1.b.js",
+   "audio/stories/musa-1.c.js",
+   "audio/stories/musa-1.d.js",
+   "audio/stories/musa-1.e.js",
+   "audio/stories/musa-1.f.js",
+   "audio/stories/musa-1.g.js",
+   "audio/stories/musa-1.h.js"
   ]
  }
 }
